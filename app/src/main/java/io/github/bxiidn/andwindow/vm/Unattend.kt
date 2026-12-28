@@ -15,6 +15,10 @@ object Unattend {
         reg("""SOFTWARE\Policies\Microsoft\Edge""", "BackgroundModeEnabled", 0),
         // Updates still arrive, but only when the user asks: unpacking one can take hours here.
         reg("""SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU""", "AUOptions", 2),
+    )
+
+    // Run at the first sign-in, where a failure cannot spoil an installation that took hours.
+    private val LOGON = listOf(
         "bcdedit /timeout 0",
         // Android may end the machine without warning; do not answer that with a slow repair attempt.
         "bcdedit /set {default} bootstatuspolicy IgnoreAllFailures",
@@ -35,12 +39,16 @@ object Unattend {
         val tuning = (CLOCK + if (c.tuneWindows) TUNING else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <RunSynchronousCommand wcm:action="add"><Order>${i + 3}</Order><Path>${xml(cmd)}</Path></RunSynchronousCommand>"""
         }
+        val logon = (if (c.tuneWindows) LOGON else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
+            """        <SynchronousCommand wcm:action="add"><Order>${i + 6}</Order><CommandLine>cmd /c ${xml(cmd)}</CommandLine></SynchronousCommand>"""
+        }
         return template
             .replace("{{LANG}}", xml(c.medium?.language ?: "en-US"))
             .replace("{{EDITION}}", EDITION)
             .replace("{{USER}}", xml(c.userName))
             .replace("{{PASSWORD}}", "")
             .replace("{{TUNING}}", tuning)
+            .replace("{{LOGON}}", logon)
     }
 
     private fun xml(s: String) =

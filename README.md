@@ -14,7 +14,9 @@ WinAdroid runs Windows 11 ARM in a window on an Android phone. Nothing is flashe
 ## What it does
 
 - **Catalog.** Windows 11 25H2 for ARM64 in 22 languages, straight from Microsoft's servers. Downloads pause, resume and survive a lost connection. The newest release comes through Microsoft's own page, opened inside the app. You can also use an ISO you already have; it is read where it is, not copied.
-- **Hands-off installation.** An answer file partitions the virtual disk, skips the TPM and Secure Boot checks a virtual machine cannot pass, creates a local account and installs the network and touch drivers.
+- **Phone check.** Looks at your chip, fast cores, memory, storage, GPU and virtualisation, says plainly how well Windows will run, and sets the best values in one tap.
+- **Continue instead of booting.** *Save and close* writes the running session to storage. The next start brings back Windows with every window where you left it, without booting. It needs as much free storage as the machine has RAM.
+- **Hands-off installation.** An answer file partitions the virtual disk, skips the TPM and Secure Boot checks a virtual machine cannot pass, creates a local account, installs the network and touch drivers and switches off background work that slows start-up.
 - **Memory, cores, storage, display.** RAM from 2 GB up to three quarters of the phone's, 1 to 16 cores, a disk of 32 GB to 1 TB on internal storage or an SD card, any resolution from 640×480 to 3840×2400.
 - **Three touch modes.** Direct (tap where you want to click), trackpad (move a pointer), and multi-touch (Windows sees a real touchscreen).
 - **Keyboard and keys.** The phone's keyboard, hardware keyboards and mice, plus Start, Alt+Tab, Ctrl+Alt+Del and friends.
@@ -33,7 +35,7 @@ The phone's GPU draws and scales the Windows screen through OpenGL ES. 3D inside
 | Free storage | 35 GB: the ISO is 7.3 GB and Windows grows past 20 GB |
 | Licence | Your own Windows licence. Unactivated Windows shows a watermark. |
 
-Android may stop an app that uses this much memory or this many processes. If Windows disappears while you are in another app, lower the RAM. On Android 14 and newer, turning on *Disable child process restrictions* in Developer options also helps.
+Android may stop an app that uses this much memory or this many processes. If Windows disappears while you are in another app, lower the RAM. On recent Android versions, turning on *Disable child process restrictions* in Developer options also helps.
 
 ## How it works
 

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.putJsonArray
 
 /** Everything needed to rebuild the machine a saved session belongs to: it only fits the same hardware. */
 @Serializable
-data class Session(val config: VmConfig, val medium: Boolean, val kvm: Boolean, val build: Int)
+data class Session(val config: VmConfig, val medium: Boolean, val kvm: Boolean)
 
 /** Writes a stopped machine to a file and brings it back, so Windows continues instead of booting. */
 object SavedState {
@@ -25,7 +25,8 @@ object SavedState {
     /** QEMU must have been started with `-incoming defer`. The machine is stopped afterwards. */
     fun load(qmp: QmpClient, path: String) {
         prepare(qmp)
-        qmp.execute("migrate-incoming", SLOW) { put("uri", "file:$path") }
+        // Without the second argument QEMU would just exit on a damaged file and take the reason along.
+        qmp.execute("migrate-incoming", SLOW) { put("uri", "file:$path"); put("exit-on-error", false) }
         await(qmp)
     }
 

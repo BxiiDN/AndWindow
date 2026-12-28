@@ -109,6 +109,17 @@ class HostMachineTest {
             assertTrue(process.waitFor(20, TimeUnit.SECONDS))
             val before = lit()
             listOf(QemuCommand.QMP_SOCKET, QemuCommand.VNC_SOCKET).forEach { File(home, it).delete() }
+            // A damaged file must be refused with a reason, never continued.
+            val torn = File(home, "torn.bin")
+            File(home, "session.bin").inputStream().use { from -> torn.outputStream().use { it.write(from.readNBytes(1 shl 20)) } }
+            process = ProcessBuilder(listOf(qemu) + argv + listOf("-incoming", "defer")).directory(home).redirectErrorStream(true).redirectOutput(log).start()
+            val control1 = connect(QemuCommand.QMP_SOCKET)
+            val refusing = QmpClient(Channels.newInputStream(control1), Channels.newOutputStream(control1)) {}
+            val reason = runCatching { SavedState.load(refusing, torn.path) }.exceptionOrNull()
+            println("damaged session: $reason")
+            assertTrue("$reason", reason is java.io.IOException && !reason.message.orEmpty().startsWith("QMP"))
+            process.destroyForcibly(); process.waitFor(); torn.delete()
+            listOf(QemuCommand.QMP_SOCKET, QemuCommand.VNC_SOCKET).forEach { File(home, it).delete() }
             clock = System.nanoTime()
             process = ProcessBuilder(listOf(qemu) + argv + listOf("-incoming", "defer")).directory(home).redirectErrorStream(true).redirectOutput(log).start()
             val control2 = connect(QemuCommand.QMP_SOCKET)

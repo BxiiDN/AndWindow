@@ -95,6 +95,7 @@
         <SynchronousCommand wcm:action="add"><Order>3</Order><CommandLine>cmd /c powercfg /change monitor-timeout-ac 0</CommandLine></SynchronousCommand>
         <SynchronousCommand wcm:action="add"><Order>4</Order><CommandLine>cmd /c powercfg /change standby-timeout-ac 0</CommandLine></SynchronousCommand>
         <SynchronousCommand wcm:action="add"><Order>5</Order><CommandLine>cmd /c powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS PBUTTONACTION 3 &amp;&amp; powercfg /setactive SCHEME_CURRENT</CommandLine></SynchronousCommand>
+{{LOGON}}
       </FirstLogonCommands>
     </component>
   </settings>

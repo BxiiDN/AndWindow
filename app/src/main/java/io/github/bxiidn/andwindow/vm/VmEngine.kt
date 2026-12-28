@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import io.github.bxiidn.andwindow.BuildConfig
 import io.github.bxiidn.andwindow.R
@@ -61,7 +62,13 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     val problem: StateFlow<String?> = problemFlow.asStateFlow()
     fun problemSeen() { problemFlow.value = null }
     @Volatile private var resuming: Session? = null
+    @Volatile private var resumeError: String? = null
     @Volatile private var withMedium = false
+
+    init {
+        // Left behind when Android ended the app in the middle of saving.
+        if (!sessionFile.exists()) sessionState.delete()
+    }
 
     @Volatile private var pid = 0
     @Volatile private var qmp: QmpClient? = null
@@ -92,8 +99,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         try {
             home.mkdirs()
             log.writeText("")
-            // A session that cannot be continued is dropped, and Windows boots as it would after a power cut.
-            if (!run(session()) && resuming != null) { discardSession(); run(null) }
+            run(session())
         } catch (e: Exception) {
             Log.e(TAG, "VM failed", e)
             log.appendText("\n${e.stackTraceToString()}")
@@ -101,11 +107,12 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         }
     }
 
-    /** One life of the QEMU process. False if [session] could not be continued. */
-    private fun run(session: Session?): Boolean {
+    /** One life of the QEMU process. */
+    private fun run(session: Session?) {
         var iso: ParcelFileDescriptor? = null
         var dns: ConnectivityManager.NetworkCallback? = null
         resuming = session
+        resumeError = null
         try {
             val config = (session?.config ?: settings.config.value).also { active = it }
             serial.writeText("")
@@ -113,6 +120,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val disk = if (session != null) diskFile(config) else prepareDisk(config)
             // Once Windows starts from its disk the install disc is dead weight.
             iso = config.medium?.takeIf { if (session != null) session.medium else !(config.installed && it.windows) }?.let(::openMedium)
+            if (session?.medium == true && iso == null) throw IOException(context.getString(R.string.error_iso, config.medium?.name))
             withMedium = iso != null
             val answer = if (session != null) File(home, ANSWER).takeIf { config.medium?.windows == true } else answerIso(config)
             val resolv = File(home, "resolv.conf")
@@ -127,9 +135,11 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             ))
             mutable.value = if (session != null) VmState.Preparing(R.string.step_resume) else VmState.Booting
             val code = launch(argv, iso?.fd ?: -1, resolv)
-            if (resuming != null && mutable.value !is VmState.Stopping) return false
+            if (resuming != null && mutable.value !is VmState.Stopping) {
+                // Open windows may hold unsaved work: keep the session and let the user try again or start afresh.
+                throw IOException(context.getString(R.string.error_continue, resumeError ?: describe(code)))
+            }
             finish(code)
-            return true
         } finally {
             qmp?.close(); qmp = null
             pid = 0
@@ -142,17 +152,27 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     // --- saved sessions ------------------------------------------------------------------------
 
     private fun session(): Session? {
-        val session = runCatching { Json.decodeFromString<Session>(sessionFile.readText()) }.getOrNull() ?: return null
-        val fits = session.build == BuildConfig.VERSION_CODE && sessionState.exists() && diskFile(session.config).exists() &&
-            session.kvm == (session.config.accel == Accel.AUTO && kvmUsable())
-        return if (fits) session else { discardSession(); null }
+        if (!sessionFile.exists()) return null
+        val session = Json { ignoreUnknownKeys = true }.decodeFromString<Session>(sessionFile.readText())
+        val kvm = session.config.accel == Accel.AUTO && kvmUsable()
+        if (session.kvm != kvm || !sessionState.exists() || !diskFile(session.config).exists()) {
+            throw IOException(context.getString(R.string.error_continue, context.getString(R.string.error_changed)))
+        }
+        return session
     }
 
     /** Forget the saved session; the next start boots from the disk. */
     fun discardSession() {
         sessionFile.delete()
         sessionState.delete()
+        // Must outlast a power cut: old memory on top of a disk that moved on would damage Windows.
+        if (home.isDirectory) sync(home)
         savedFlow.value = false
+    }
+
+    private fun sync(file: File) {
+        val fd = Os.open(file.path, OsConstants.O_RDONLY, 0)
+        try { Os.fsync(fd) } finally { Os.close(fd) }
     }
 
     private fun resume(client: QmpClient) {
@@ -173,14 +193,19 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             if (StatFs(home.path).availableBytes < (config.ramMb.toLong() shl 20) + SAVE_MARGIN) throw IOException(context.getString(R.string.error_save_space, config.ramMb / 1024 + 1))
             client.execute("stop")
             SavedState.save(client, sessionState.path)
+            // The description comes last, once memory and disk are safely on storage.
+            sync(sessionState)
+            sync(diskFile(config))
             val next = File(home, "session.new")
-            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), BuildConfig.VERSION_CODE)))
+            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable())))
+            sync(next)
             if (!next.renameTo(sessionFile)) throw IOException("rename ${next.name}")
+            sync(home)
             savedFlow.value = true
             runCatching { client.execute("quit") }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
             Log.w(TAG, "save", e)
-            discardSession()
+            runCatching { discardSession() }
             problemFlow.value = context.getString(R.string.error_save, e.message)
             runCatching { client.execute("cont") }
             mutable.compareAndSet(VmState.Saving, VmState.Running)
@@ -209,7 +234,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             qmp = QmpClient(socket.inputStream, socket.outputStream, ::onEvent)
             if (resuming != null) try {
                 resume(qmp!!)
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                resumeError = e.message
                 log.appendText("\nThe saved session could not be continued: ${e.message}\n")
                 Native.signal(pid, Native.SIGKILL)
                 return

@@ -177,4 +177,6 @@
     <string name="tip_charge">Colokkan pengisi daya selama Windows dipasang.</string>
     <string name="tip_cool">Jaga ponsel tetap dingin dan matikan penghemat baterai; keduanya memperlambat prosesor.</string>
     <string name="tip_phantom">Jika Android menutup Windows di latar belakang, nyalakan “Nonaktifkan batasan proses turunan” di Opsi pengembang.</string>
+    <string name="error_continue">Sesi tersimpan tidak bisa dilanjutkan (%1$s). Coba lagi, atau pilih Mulai ulang untuk menyala dari disk.</string>
+    <string name="error_changed">file atau perangkat keras mesin berubah</string>
 </resources>

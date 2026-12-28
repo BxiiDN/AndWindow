@@ -163,7 +163,7 @@ private fun Controls(state: HomeState, on: HomeActions) {
             !state.vm.alive && state.saved -> R.string.action_fresh
             else -> null
         }?.let { QuietButton(stringResource(it), Modifier.height(60.dp), onClick = on.secondary) }
-        if (state.vm is VmState.Failed) QuietButton(stringResource(R.string.action_log), Modifier.height(60.dp), onClick = on.log)
+        if (state.vm is VmState.Failed && !state.saved) QuietButton(stringResource(R.string.action_log), Modifier.height(60.dp), onClick = on.log)
     }
     state.report?.let { CheckCard(it, it.applied(state.config), on.check) }
     Tiles(state, on.tile)

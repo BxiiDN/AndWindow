@@ -178,4 +178,6 @@
     <string name="tip_charge">Plug the phone in while Windows installs.</string>
     <string name="tip_cool">Keep it cool and turn battery saver off; both slow the processor.</string>
     <string name="tip_phantom">If Android closes Windows in the background, turn on “Disable child process restrictions” in Developer options.</string>
+    <string name="error_continue">The saved session could not be continued (%1$s). Try again, or choose Restart to start from the disk.</string>
+    <string name="error_changed">the machine\'s files or hardware changed</string>
 </resources>

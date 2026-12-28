@@ -14,7 +14,9 @@ WinAdroid menjalankan Windows 11 ARM di dalam jendela pada ponsel Android. Tidak
 ## Fitur
 
 - **Katalog.** Windows 11 25H2 ARM64 dalam 22 bahasa, langsung dari server Microsoft. Unduhan bisa dijeda, dilanjutkan, dan tahan koneksi putus. Rilis terbaru diambil lewat halaman Microsoft yang dibuka di dalam aplikasi. ISO milik sendiri juga bisa dipakai dan dibaca di tempatnya, tanpa disalin.
-- **Pemasangan otomatis.** File jawaban membagi disk virtual, melewati pemeriksaan TPM dan Secure Boot yang tak mungkin lolos di mesin virtual, membuat akun lokal, serta memasang driver jaringan dan sentuhan.
+- **Cek ponsel.** Memeriksa chip, core cepat, memori, penyimpanan, GPU, dan virtualisasi, lalu memberi tahu apa adanya seberapa baik Windows akan berjalan. Setelan terbaiknya bisa dipakai dengan sekali ketuk.
+- **Lanjut tanpa boot.** Tombol *Simpan* menulis sesi yang sedang berjalan ke penyimpanan. Saat dinyalakan lagi, Windows kembali dengan semua jendela di tempatnya, tanpa proses boot. Butuh ruang kosong sebesar RAM mesin.
+- **Pemasangan otomatis.** File jawaban membagi disk virtual, melewati pemeriksaan TPM dan Secure Boot yang tak mungkin lolos di mesin virtual, membuat akun lokal, memasang driver jaringan dan sentuhan, serta mematikan proses latar yang memperlambat penyalaan.
 - **Memori, core, penyimpanan, layar.** RAM 2 GB sampai tiga perempat RAM ponsel, 1 sampai 16 core, disk 32 GB sampai 1 TB di memori internal atau kartu SD, resolusi bebas dari 640×480 sampai 3840×2400.
 - **Tiga mode sentuh.** Langsung (ketuk di tempat yang ingin diklik), trackpad (menggerakkan penunjuk), dan multi-sentuh (Windows melihat layar sentuh sungguhan).
 - **Papan ketik.** Papan ketik ponsel, papan ketik dan tetikus fisik, plus tombol Start, Alt+Tab, Ctrl+Alt+Del, dan lainnya.
@@ -33,7 +35,7 @@ GPU ponsel menggambar dan menskalakan layar Windows lewat OpenGL ES. 3D di dalam
 | Ruang kosong | 35 GB: ISO 7,3 GB dan Windows membesar melewati 20 GB |
 | Lisensi | Lisensi Windows milik Anda. Tanpa aktivasi, muncul tanda air. |
 
-Android bisa menghentikan aplikasi yang memakai memori atau proses sebanyak ini. Jika Windows hilang saat Anda membuka aplikasi lain, kurangi RAM-nya. Di Android 14 ke atas, menyalakan *Nonaktifkan batasan proses turunan* di Opsi pengembang juga membantu.
+Android bisa menghentikan aplikasi yang memakai memori atau proses sebanyak ini. Jika Windows hilang saat Anda membuka aplikasi lain, kurangi RAM-nya. Di Android versi baru, menyalakan *Nonaktifkan batasan proses turunan* di Opsi pengembang juga membantu.
 
 ## Membangun sendiri
 
