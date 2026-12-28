@@ -74,6 +74,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     @Volatile private var resuming: Session? = null
     @Volatile private var resumeError: String? = null
     @Volatile private var withMedium = false
+    /** The disk holds an installation that was cut short; the firmware has yet to show that nothing starts from it. */
+    @Volatile private var leftovers = false
+    @Volatile private var startOver = false
 
     init {
         // Left behind when Android ended the app in the middle of saving.
@@ -110,6 +113,12 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             home.mkdirs()
             log.writeText("")
             run(session())
+            if (startOver) {
+                val disk = diskFile(settings.config.value)
+                log.appendText("\nThe last installation was cut short: starting over on an empty disk\n")
+                if (!unproven(disk).exists() || !disk.delete()) throw IOException("delete ${disk.name}")
+                run(null)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "VM failed", e)
             log.appendText("\n${e.stackTraceToString()}")
@@ -123,10 +132,14 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         var dns: ConnectivityManager.NetworkCallback? = null
         resuming = session
         resumeError = null
+        startOver = false
+        leftovers = false
         try {
             var config = (session?.config ?: settings.config.value).also { active = it }
             serial.writeText("")
             val firmware = extractFirmware()
+            // Setup would find what an interrupted installation left behind, and stop to ask about it.
+            leftovers = session == null && config.installsAlone && diskFile(config).let { it.exists() && unproven(it).exists() }
             val disk = if (session != null) diskFile(config) else prepareDisk(config)
             // A half-finished copy starts over; the second stage goes on by itself, whatever is in the drive.
             if (session == null) {
@@ -153,6 +166,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             ))
             mutable.value = if (session != null) VmState.Preparing(R.string.step_resume) else VmState.Booting
             val code = launch(argv, iso?.fd ?: -1, resolv)
+            // QEMU writes this itself, so it is right even if the app lost touch with the machine.
+            if (BootWatcher.Source.DISK in BootWatcher.parse(serial.readText())) started(disk)
+            if (mutable.value is VmState.Stopping) startOver = false
+            if (startOver) return
             if (resuming != null && mutable.value !is VmState.Stopping) {
                 // Open windows may hold unsaved work: keep the session and let the user try again or start afresh.
                 throw IOException(context.getString(R.string.error_continue, resumeError ?: describe(code)))
@@ -288,12 +305,18 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val text = serial.takeIf { it.exists() }?.readText().orEmpty()
             val starts = BootWatcher.parse(text)
             for (boot in starts.drop(seen)) {
+                // The firmware tries the disk first, so a start from anywhere else proves there is nothing to lose on it.
+                if (leftovers && boot != BootWatcher.Source.DISK) {
+                    startOver = true
+                    Native.signal(pid, Native.SIGKILL)
+                    return
+                }
                 when (boot) {
                     // Windows' disc asks for a key press and gives up after five seconds. Linux boot menus stop at any key.
                     BootWatcher.Source.DISC -> if (active?.medium?.windows == true) pressAnyKey()
-                    BootWatcher.Source.DISK -> settings.update { it.copy(installed = true) }
+                    BootWatcher.Source.DISK -> active?.let { started(diskFile(it)) }
                     // The phone was too busy to press it in time: nobody would notice, so try again.
-                    BootWatcher.Source.SHELL -> if (settings.config.value.setup == Setup.COPYING && retries++ < DISC_RETRIES) qmp?.execute("system_reset")
+                    BootWatcher.Source.SHELL -> if (settings.config.value.setup == Setup.COPYING && retries++ < DISC_RETRIES) runCatching { qmp?.execute("system_reset") }
                 }
                 advance(boot)
             }
@@ -303,12 +326,21 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         }
     }
 
+    private fun started(disk: File) {
+        leftovers = false
+        proven(disk)
+        settings.update { it.copy(installed = true) }
+    }
+
+    /** Null when the machine does not answer; the installation goes on regardless. */
+    private fun moved() = runCatching { qmp?.moved() }.getOrNull()
+
     private fun advance(boot: BootWatcher.Source) = enter(Installation.after(settings.config.value.setup, boot))
 
     private fun enter(now: Setup) {
         if (now == settings.config.value.setup) return
         movedBefore = 0
-        movedAtStage = qmp?.moved() ?: 0
+        movedAtStage = moved() ?: 0
         settings.update { it.copy(setup = now) }
         if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true }
     }
@@ -325,7 +357,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val now = System.nanoTime()
             if (stage == Setup.NONE || now < next) return
             next = now + TimeUnit.SECONDS.toNanos(PROGRESS_SECONDS)
-            val total = qmp?.moved() ?: return
+            val total = moved() ?: return
             // While paused nothing can happen, and that is no reason to worry anyone.
             if (total != last || mutable.value != VmState.Running) busy = now
             last = total
@@ -341,7 +373,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     private fun pressAnyKey() {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(KEY_PRESS_SECONDS)
         while (System.nanoTime() < end && pid != 0) {
-            qmp?.sendKey("spc")
+            runCatching { qmp?.sendKey("spc") }
             Thread.sleep(600)
         }
     }
@@ -423,6 +455,13 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     private fun asset(name: String, to: File) =
         context.assets.open(name).use { from -> to.outputStream().use { from.copyTo(it) } }
 
+    /** Lies next to a disk the app made until something starts from it. Only such a disk may ever be emptied unasked. */
+    private fun unproven(disk: File) = File(disk.path + ".unproven")
+
+    private fun proven(disk: File) {
+        if (unproven(disk).delete()) runCatching { sync(disk.parentFile!!) }
+    }
+
     private fun prepareDisk(config: VmConfig): File {
         val disk = diskFile(config)
         disk.parentFile?.mkdirs()
@@ -433,6 +472,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val fresh = File(disk.path + ".new").apply { delete() }
             qemuImg("create", "-q", "-f", "qcow2", "-o", "lazy_refcounts=on", fresh.path, "${config.diskGb}G")
             if (!fresh.renameTo(disk)) throw IOException("rename ${fresh.name}")
+            unproven(disk).writeText("Nothing has started from this disk yet.\n")
             resetFirmwareSettings()
             settings.update { it.copy(installed = false, setup = Setup.NONE) }
         } else if (virtualSize(disk) < config.diskGb.toLong() shl 30) {
@@ -455,7 +495,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     fun deleteDisk() {
         if (state.value.alive) return
         discardSession()
-        diskFile(settings.config.value).delete()
+        diskFile(settings.config.value).let { it.delete(); unproven(it).delete() }
         vars.delete()
         settings.update { it.copy(installed = false, setup = Setup.NONE) }
     }

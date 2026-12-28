@@ -7,7 +7,7 @@ body:
     validations: { required: true }
   - type: input
     id: system
-    attributes: { label: "Android version, phone RAM, WinAdroid version", placeholder: "Android 16, 12 GB, 0.2.0" }
+    attributes: { label: "Android version, phone RAM, WinAdroid version", placeholder: "Android 16, 12 GB, 0.2.1" }
     validations: { required: true }
   - type: textarea
     id: what

@@ -147,8 +147,8 @@ class MachineTest {
         return automation.windows.mapNotNull { it.root }.any { it.packageName == app.packageName && has(it) }
     }
 
-    private fun install(medium: File, check: () -> Unit) {
-        app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path)) }
+    private fun install(medium: File, copied: Boolean = false, check: () -> Unit) {
+        app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path), installed = copied, setup = if (copied) Setup.COPYING else Setup.NONE) }
         open()
         instrumentation.runOnMainSync { VmService.start(app) }
         try { check() } finally {
@@ -170,8 +170,10 @@ class MachineTest {
         qemuImg("resize", "-q", "-f", "qcow2", disk.path, "32G")
         val notifications = app.getSystemService(android.app.NotificationManager::class.java)
         fun told(text: Int) = notifications.activeNotifications.any { it.notification.extras.getCharSequence("android.title")?.toString() == app.getString(text) }
-        install(own) {
+        File(disk.path + ".unproven").writeText("")
+        install(own, copied = true) {
             waitFor("first start from the disk", 240) { app.settings.config.value.setup == Setup.PREPARING }
+            assertTrue("a disk that starts is never emptied", !File(disk.path + ".unproven").exists())
             waitFor("progress", 30) { app.engine.install.value?.stage == Setup.PREPARING }
             waitFor("the launcher shows it", 30) { onScreen(R.string.install_prepare) }
             assertTrue("no screen yet", !onScreen(R.string.vm_controls))
@@ -204,7 +206,12 @@ class MachineTest {
     @Test fun aDiscThatDidNotStartIsTriedAgain() {
         val blank = File(app.filesDir, "blank.iso").also { it.writeBytes(ByteArray(1 shl 20)) }
         app.engine.deleteDisk()
+        // What an installation leaves behind that was cut short.
+        val disk = app.engine.diskFile(VmConfig()).also { it.parentFile!!.mkdirs() }
+        qemuImg("create", "-q", "-f", "qcow2", disk.path, "33G")
+        File(disk.path + ".unproven").writeText("")
         install(blank) {
+            waitFor("it starts over on an empty disk", 240) { app.engine.virtualSize(disk) == 32L shl 30 }
             val serial = File(app.engine.home, "serial.log")
             waitFor("second try", 240) { BootWatcher.parse(serial.readText()).count { it == BootWatcher.Source.SHELL } >= 2 }
             assertEquals(Setup.COPYING, app.settings.config.value.setup)
