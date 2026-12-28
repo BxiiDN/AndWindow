@@ -141,7 +141,10 @@ class MachineTest {
         val wanted = app.getString(text)
         fun has(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean = node != null &&
             (node.text?.toString() == wanted || node.contentDescription?.toString() == wanted || (0 until node.childCount).any { has(node.getChild(it)) })
-        return has(instrumentation.uiAutomation.rootInActiveWindow)
+        // Every window of the app: Android puts its own "Viewing full screen" hint in front of the first full screen.
+        val automation = instrumentation.uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        return automation.windows.mapNotNull { it.root }.any { it.packageName == app.packageName && has(it) }
     }
 
     private fun install(medium: File, check: () -> Unit) {
