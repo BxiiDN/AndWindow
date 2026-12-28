@@ -9,7 +9,7 @@ WinAdroid menjalankan Windows 11 ARM di dalam jendela pada ponsel Android. Tidak
 [**Unduh WinAdroid.apk**](https://github.com/BxiiDN/AndWindow/releases/latest)
 
 > [!IMPORTANT]
-> **Jalannya lambat.** Ponsel tidak mengizinkan aplikasi memakai fitur virtualisasi prosesor, jadi setiap instruksi Windows diterjemahkan lewat perangkat lunak. Pemasangan makan waktu berjam-jam. Desktopnya cocok untuk mencoba-coba dan alat ringan, bukan untuk game atau kerja harian. Versi 0.1.0 belum dicoba di ponsel fisik; [docs/AUDIT.md](docs/AUDIT.md) mencatat persis apa saja yang sudah diuji.
+> **Jalannya lambat.** Ponsel tidak mengizinkan aplikasi memakai fitur virtualisasi prosesor, jadi setiap instruksi Windows diterjemahkan lewat perangkat lunak. Pemasangan makan waktu berjam-jam. Desktopnya cocok untuk mencoba-coba dan alat ringan, bukan untuk game atau kerja harian. Versi 0.1.0 belum dicoba di ponsel fisik, dan pemasangan Windows belum dilihat sampai desktop; [docs/AUDIT.md](docs/AUDIT.md) mencatat persis apa saja yang sudah diuji.
 
 ## Fitur
 

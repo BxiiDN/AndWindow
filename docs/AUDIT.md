@@ -28,3 +28,26 @@ The Windows installation turns off the TPM, Secure Boot, CPU, RAM and disk check
 - Saved sessions, reviewed before release: a session that Android interrupted while loading was thrown away without asking; it is now kept until the user decides. Deleting and writing sessions is synced to storage, so a flat battery cannot pair old memory with a newer disk. A session file that was cut short crashes QEMU 11.1.4, so the app checks its size first.
 - Boot settings were applied during Setup, where a failing command can end the installation. They now run at the first sign-in.
 - The app presses a key for Windows' "Press any key to boot from CD". It did so for Linux discs too, where any key stops the boot menu's countdown, so Linux never started. Found by the test on the Android emulator.
+
+## What was tested
+
+Every row was run on the code of this release. CI repeats the ones marked CI on every push.
+
+| Test | Where | Result |
+|---|---|---|
+| Logic, protocol clients, downloads, answer file, phone check, every screen as a picture | PC, CI | Passed |
+| Firmware starts, picture arrives, touch, pause and resume inside the app's sandbox | Android 15 emulator, x86_64, CI | Passed |
+| Linux boots from a disc in the app, takes typing, is saved, continues in a new process and still takes typing | Android 15 emulator, x86_64, CI | Passed. Continuing took 0.25 s with 2 GB of guest memory. |
+| The shrunk release build opens without crashing | Android 15 emulator, x86_64, CI | Passed. It is signed with a throwaway key and built for x86_64, so it is not the same file as the published APK. |
+| The ARM64 emulator that phones get boots the firmware and Linux to a login | ARM server with Android's linker, CI | Passed |
+| A damaged saved session is refused, not continued | PC | Passed |
+| The published APK: signature, 16 KB page alignment, label, permissions, ARM64 only | PC | Passed |
+
+## What was not tested
+
+- **A physical phone.** Nothing here has run on one. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown.
+- **Windows 11 up to the desktop.** On a PC with a standard QEMU 8.2 and an earlier version of the answer file, Setup started by itself, passed the hardware checks, partitioned the disk, copied Windows, restarted from the virtual disk and was still installing after almost two hours. The desktop, the drivers inside Windows, multi-touch in Windows, the first sign-in commands, and saving a session with Windows in it have not been seen working.
+- **The Windows start-up tuning.** Its effect was not measured.
+- **Hardware virtualisation (KVM).** The code path exists, but no device with it was available.
+- **The phone check's verdicts** come from rules tested with made-up phones, not from measurements on real ones.
+- The 21 catalog images other than English were not downloaded in full.

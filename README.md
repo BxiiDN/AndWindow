@@ -9,7 +9,7 @@ WinAdroid runs Windows 11 ARM in a window on an Android phone. Nothing is flashe
 [**Download WinAdroid.apk**](https://github.com/BxiiDN/AndWindow/releases/latest)
 
 > [!IMPORTANT]
-> **It is slow.** Phones do not let apps use the processor's virtualisation, so every Windows instruction is translated in software. Installing takes hours, and the desktop is for looking around, light tools and curiosity, not for games or daily work. Version 0.1.0 has not been tried on a physical phone yet; [docs/AUDIT.md](docs/AUDIT.md) lists exactly what was tested.
+> **It is slow.** Phones do not let apps use the processor's virtualisation, so every Windows instruction is translated in software. Installing takes hours, and the desktop is for looking around, light tools and curiosity, not for games or daily work. Version 0.1.0 has not been tried on a physical phone yet, and Windows Setup has not been watched all the way to the desktop; [docs/AUDIT.md](docs/AUDIT.md) lists exactly what was tested.
 
 ## What it does
 
