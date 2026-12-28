@@ -123,6 +123,7 @@ jobs:
           disable-animations: true
           script: |
             tools/device-test.sh test.iso
+            tools/kill-test.sh
             tools/release-smoke.sh
       - if: always()
         uses: actions/upload-artifact@v4

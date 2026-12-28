@@ -77,6 +77,16 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** The disk holds an installation that was cut short; the firmware has yet to show that nothing starts from it. */
     @Volatile private var leftovers = false
     @Volatile private var startOver = false
+    private var unaskedRuns = 0
+
+    /**
+     * There while Windows installs, so it is still there after the app was killed in the middle of it. Holds how often
+     * the app has carried on by itself: a phone that cannot keep the machine alive must not try forever.
+     */
+    private val unfinished = File(home, "unfinished")
+    private fun retried() = runCatching { unfinished.readText().toInt() }.getOrDefault(0)
+    /** An installation was cut off by something other than the user, and may go on without asking. */
+    val interrupted get() = !mutable.value.alive && unfinished.exists() && retried() < UNASKED_RETRIES
 
     init {
         // Left behind when Android ended the app in the middle of saving.
@@ -103,8 +113,11 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         }
     }
 
-    /** Blocking part of starting; the service calls it on a worker thread and it returns when the VM is off. */
-    fun runToCompletion() {
+    /**
+     * Blocking part of starting; the service calls it on a worker thread and it returns when the VM is off.
+     * @param unasked the app carries on with an installation that was cut off.
+     */
+    fun runToCompletion(unasked: Boolean = false) {
         synchronized(this) {
             if (mutable.value.alive) return
             mutable.value = VmState.Preparing(R.string.step_files)
@@ -112,6 +125,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         try {
             home.mkdirs()
             log.writeText("")
+            unaskedRuns = if (unasked) retried() + 1 else 0
             run(session())
             if (startOver) {
                 val disk = diskFile(settings.config.value)
@@ -146,6 +160,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 settings.update { it.copy(setup = if (it.installsAlone) Setup.COPYING else if (it.installed) it.setup else Setup.NONE) }
                 config = settings.config.value.also { active = it } // a new disk has no Windows on it
             }
+            if (settings.config.value.setup != Setup.NONE) unfinished.writeText("$unaskedRuns")
             movedBefore = session?.moved ?: 0
             movedAtStage = 0
             readyFlow.value = false
@@ -179,6 +194,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             qmp?.close(); qmp = null
             pid = 0
             active = null
+            unfinished.delete() // whatever ended the machine, the app is here to tell
             installFlow.value = null
             readyFlow.value = false
             runCatching { iso?.close() }
@@ -342,6 +358,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         movedBefore = 0
         movedAtStage = moved() ?: 0
         settings.update { it.copy(setup = now) }
+        if (now == Setup.NONE) unfinished.delete()
+        else unfinished.writeText("0") // it got further, so carrying on is worth it
         if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true }
     }
 
@@ -562,6 +580,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         private const val MIN_FREE = 2L shl 30
         private const val KEY_PRESS_SECONDS = 30L
         private const val DISC_RETRIES = 5
+        private const val UNASKED_RETRIES = 3
         private const val PROGRESS_SECONDS = 3L
         private const val POWER_BUTTON_SECONDS = 180L
         private const val FALLBACK_DNS = "1.1.1.1"

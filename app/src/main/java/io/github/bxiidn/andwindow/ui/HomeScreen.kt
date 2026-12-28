@@ -77,6 +77,8 @@ data class HomeState(
     val install: InstallProgress? = null,
     /** Off for screenshots, and while the VM runs: drawing would take processor time from Windows. */
     val moving: Boolean = true,
+    /** Android may still end the app in the background to save power. */
+    val batterySaved: Boolean = false,
 ) {
     val guest get() = config.medium?.takeIf { !it.windows }?.name ?: "Windows"
     val downloading get() = download?.phase == DownloadState.Phase.RUNNING || download?.phase == DownloadState.Phase.VERIFYING
@@ -109,6 +111,7 @@ class HomeActions(
     val log: () -> Unit = {},
     val touch: (TouchMode) -> Unit = {},
     val gpu: (Boolean) -> Unit = {},
+    val battery: () -> Unit = {},
 )
 
 @Composable
@@ -149,7 +152,7 @@ private fun Header(on: HomeActions, modifier: Modifier) {
 
 @Composable
 private fun Controls(state: HomeState, on: HomeActions) {
-    state.installing?.let { InstallPanel(it, state.vm, headline(state), on); return }
+    state.installing?.let { InstallPanel(it, state.vm, headline(state), state.batterySaved, on); return }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(headline(state), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = Room.Cream)
         Text(subline(state), style = MaterialTheme.typography.bodyLarge, color = Room.Mist, maxLines = 4, overflow = TextOverflow.Ellipsis)

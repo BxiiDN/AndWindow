@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import io.github.bxiidn.andwindow.App
 import io.github.bxiidn.andwindow.MainActivity
 import io.github.bxiidn.andwindow.R
@@ -34,17 +35,28 @@ class VmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val engine = (application as App).engine
         if (intent?.action == ACTION_SAVE) { engine.saveAndClose(); return START_NOT_STICKY }
+        // Android ended the app and now brings the service back, without an intent.
+        val unasked = intent == null || intent.action == ACTION_CARRY_ON
+        if (unasked && !running && !engine.interrupted) { stopSelf(); return START_NOT_STICKY }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        startForeground(NOTIFICATION, notification(), type)
-        if (running) return START_NOT_STICKY
-        running = true
         val notifications = getSystemService(NotificationManager::class.java)
+        try {
+            startForeground(NOTIFICATION, notification(), type)
+        } catch (e: IllegalStateException) {
+            // Newer versions of Android may refuse this from the background: then the user has to open the app.
+            Log.w("AndWindow", "carry on", e)
+            notifications.notify(READY, note(R.string.notification_cut, R.string.notification_cut_text))
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (running) return START_STICKY
+        running = true
         notifications.cancel(READY)
         val watch = CoroutineScope(Dispatchers.Default).launch {
             launch { engine.install.map { it?.percent }.distinctUntilChanged().drop(1).collect { notifications.notify(NOTIFICATION, notification(it)) } }
             engine.ready.collectLatest { ready ->
                 // An open launcher switches to Windows by itself and says so there.
-                if (ready) { delay(1500); notifications.notify(READY, readyNotification()) } else notifications.cancel(READY)
+                if (ready) { delay(1500); notifications.notify(READY, note(R.string.notification_ready, R.string.notification_ready_text)) } else notifications.cancel(READY)
             }
         }
         val lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "andwindow:vm")
@@ -52,7 +64,7 @@ class VmService : Service() {
             @Suppress("WakelockTimeout") // released when the VM ends, however long that takes
             lock.acquire()
             try {
-                engine.runToCompletion()
+                engine.runToCompletion(unasked)
             } finally {
                 lock.release()
                 // A late update would leave a notification nobody takes away.
@@ -63,15 +75,15 @@ class VmService : Service() {
                 stopSelf()
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun open() = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
-    private fun readyNotification() = Notification.Builder(this, App.CHANNEL_READY)
+    private fun note(title: Int, text: Int) = Notification.Builder(this, App.CHANNEL_READY)
         .setSmallIcon(R.drawable.ic_window)
-        .setContentTitle(getString(R.string.notification_ready))
-        .setContentText(getString(R.string.notification_ready_text))
+        .setContentTitle(getString(title))
+        .setContentText(getString(text))
         .setContentIntent(open())
         .setAutoCancel(true)
         .build()
@@ -95,6 +107,9 @@ class VmService : Service() {
         private const val NOTIFICATION = 1
         private const val READY = 3
         private const val ACTION_SAVE = "save"
+        private const val ACTION_CARRY_ON = "carry-on"
+        /** Goes on with an installation that was cut off. */
+        fun carryOn(context: Context) { context.startForegroundService(Intent(context, VmService::class.java).setAction(ACTION_CARRY_ON)) }
         fun start(context: Context) { context.startForegroundService(Intent(context, VmService::class.java)) }
     }
 }

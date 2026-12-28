@@ -199,5 +199,9 @@
     <string name="install_hours">Running for %1$d h %2$d min</string>
     <string name="install_note">You can use other apps or turn the screen off. Keep the phone plugged in.</string>
     <string name="install_stuck">Nothing has happened for %1$d minutes. Windows may be waiting for an answer.</string>
+    <string name="install_battery">Android may end the installation to save battery.</string>
+    <string name="install_battery_allow">Allow it to run</string>
+    <string name="notification_cut">The installation was interrupted</string>
+    <string name="notification_cut_text">Tap to go on.</string>
     <string name="install_done">Windows is installed. The last part of the setup goes on here.</string>
 </resources>

@@ -1,12 +1,15 @@
 package io.github.bxiidn.andwindow
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.OpenableColumns
+import android.provider.Settings as AndroidSettings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -90,6 +93,11 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, R.string.install_done, Toast.LENGTH_LONG).show()
             }
         }
+        // The app was killed in the middle of installing: opening it is reason enough to go on.
+        LaunchedEffect(Unit) { if (app.engine.interrupted) VmService.carryOn(this@MainActivity) }
+        val power = remember { getSystemService(PowerManager::class.java) }
+        var batterySaved by remember { mutableStateOf(!power.isIgnoringBatteryOptimizations(packageName)) }
+        val askBattery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { batterySaved = !power.isIgnoringBatteryOptimizations(packageName) }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         fun notifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
         // Setup needs no one to watch it, so the launcher stays and tells how far it is.
@@ -129,7 +137,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(route != Route.HOME) { route = if (route == Route.WEB) Route.CATALOG else if (route == Route.LOG) Route.SETTINGS else Route.HOME }
         when (route) {
             Route.HOME -> HomeScreen(
-                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, install, moving = !vm.alive),
+                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, install, moving = !vm.alive, batterySaved = batterySaved),
                 HomeActions(
                     primary = {
                         when {
@@ -147,6 +155,12 @@ class MainActivity : ComponentActivity() {
                     }, check = { route = Route.CHECK },
                     tile = { tile = it }, catalog = { route = Route.CATALOG }, settings = { route = Route.SETTINGS }, log = { route = Route.LOG },
                     touch = { v -> change { it.copy(touchMode = v) } }, gpu = { v -> change { it.copy(gpuRender = v) } },
+                    battery = {
+                        @SuppressLint("BatteryLife") // hours of work with the screen off are what the exemption is for
+                        val ask = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                        // Some vendors removed the question but kept the list.
+                        runCatching { askBattery.launch(ask) }.recoverCatching { askBattery.launch(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    },
                 ),
             )
             Route.CATALOG -> CatalogScreen(catalog.entries, downloads.values.sortedBy { it.job.name }, config.medium, CatalogActions(

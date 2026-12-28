@@ -38,7 +38,7 @@ import io.github.bxiidn.andwindow.vm.VmState
 
 /** Takes the place of the launcher's controls while Windows installs: nothing here needs an answer. */
 @Composable
-fun InstallPanel(progress: InstallProgress, vm: VmState, headline: String, on: HomeActions) {
+fun InstallPanel(progress: InstallProgress, vm: VmState, headline: String, batterySaved: Boolean, on: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(headline, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = Room.Cream)
         Text("${progress.percent}%", style = MaterialTheme.typography.displaySmall.copy(fontSize = 60.sp, lineHeight = 64.sp, letterSpacing = (-2).sp), color = Room.Sun)
@@ -50,6 +50,7 @@ fun InstallPanel(progress: InstallProgress, vm: VmState, headline: String, on: H
         if (progress.minutes > 0) Text(elapsed(progress.minutes), style = MaterialTheme.typography.bodyMedium, color = Room.Mist)
     }
     if (progress.stuck && vm == VmState.Running) Notice(stringResource(R.string.install_stuck, progress.quietMinutes), stringResource(R.string.install_look), on.primary)
+    if (batterySaved) Notice(stringResource(R.string.install_battery), stringResource(R.string.install_battery_allow), on.battery)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Room.Panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         val current = if (progress.stage == Setup.COPYING) 0 else 1
         for ((i, step) in listOf(

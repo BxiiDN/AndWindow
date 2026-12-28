@@ -198,5 +198,9 @@
     <string name="install_hours">Berjalan %1$d jam %2$d menit</string>
     <string name="install_note">Anda boleh membuka aplikasi lain atau mematikan layar ponsel. Biarkan pengisi daya terpasang.</string>
     <string name="install_stuck">Tidak ada kemajuan selama %1$d menit. Mungkin Windows menunggu jawaban.</string>
+    <string name="install_battery">Android bisa menghentikan pemasangan demi menghemat baterai.</string>
+    <string name="install_battery_allow">Izinkan berjalan</string>
+    <string name="notification_cut">Pemasangan terputus</string>
+    <string name="notification_cut_text">Ketuk untuk melanjutkan.</string>
     <string name="install_done">Windows sudah terpasang. Pengaturan terakhir dilanjutkan di sini.</string>
 </resources>
