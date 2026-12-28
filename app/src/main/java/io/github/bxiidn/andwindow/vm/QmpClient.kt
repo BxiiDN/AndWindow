@@ -63,7 +63,7 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
             close()
             throw IOException("QMP timed out on $command")
         }
-        if (reply === CLOSED) throw IOException("QMP closed during $command")
+        if (reply === CLOSED) throw QmpClosed("QMP closed during $command")
         reply["error"]?.let { throw IOException("$command: ${it.jsonObject["desc"]?.jsonPrimitive?.contentOrNull}") }
         return reply
     }
@@ -107,6 +107,9 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         runCatching { output.close() }
         runCatching { reader.close() }
     }
+
+    /** QEMU ended; its log says why. */
+    class QmpClosed(message: String) : IOException(message)
 
     companion object {
         const val AXIS_MAX = 0x7fff

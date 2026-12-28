@@ -155,7 +155,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         if (!sessionFile.exists()) return null
         val session = Json { ignoreUnknownKeys = true }.decodeFromString<Session>(sessionFile.readText())
         val kvm = session.config.accel == Accel.AUTO && kvmUsable()
-        if (session.kvm != kvm || !sessionState.exists() || !diskFile(session.config).exists()) {
+        // QEMU crashes on a file that was cut short, so look first.
+        if (session.kvm != kvm || sessionState.length() != session.bytes || !diskFile(session.config).exists()) {
             throw IOException(context.getString(R.string.error_continue, context.getString(R.string.error_changed)))
         }
         return session
@@ -197,7 +198,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             sync(sessionState)
             sync(diskFile(config))
             val next = File(home, "session.new")
-            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable())))
+            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length())))
             sync(next)
             if (!next.renameTo(sessionFile)) throw IOException("rename ${next.name}")
             sync(home)
@@ -235,6 +236,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             if (resuming != null) try {
                 resume(qmp!!)
             } catch (e: Exception) {
+                // If QEMU gave up by itself, the last line of its log is the reason.
+                if (e is QmpClient.QmpClosed) return
                 resumeError = e.message
                 log.appendText("\nThe saved session could not be continued: ${e.message}\n")
                 Native.signal(pid, Native.SIGKILL)

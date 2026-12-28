@@ -24,3 +24,6 @@ The Windows installation turns off the TPM, Secure Boot, CPU, RAM and disk check
 - The OpenGL shader used medium precision, which cannot address every column of a screen wider than 1024 pixels on phone GPUs.
 - Linux images showed a black screen because they ignore the firmware framebuffer. They now get a virtio display.
 - Controls disconnected for good if QEMU did not answer within 10 seconds. The limit is now 60.
+- The Android build of QEMU lacked `preadv`/`pwritev`, because a build check looked for them the wrong way. Saving a session failed and disk access took a detour.
+- Saved sessions, reviewed before release: a session that Android interrupted while loading was thrown away without asking; it is now kept until the user decides. Deleting and writing sessions is synced to storage, so a flat battery cannot pair old memory with a newer disk. A session file that was cut short crashes QEMU 11.1.4, so the app checks its size first.
+- Boot settings were applied during Setup, where a failing command can end the installation. They now run at the first sign-in.

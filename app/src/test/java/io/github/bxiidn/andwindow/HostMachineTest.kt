@@ -117,7 +117,12 @@ class HostMachineTest {
             val refusing = QmpClient(Channels.newInputStream(control1), Channels.newOutputStream(control1)) {}
             val reason = runCatching { SavedState.load(refusing, torn.path) }.exceptionOrNull()
             println("damaged session: $reason")
-            assertTrue("$reason", reason is java.io.IOException && !reason.message.orEmpty().startsWith("QMP"))
+            assertTrue("$reason", reason is java.io.IOException)
+            if (reason is QmpClient.QmpClosed) {
+                assertTrue(process.waitFor(20, TimeUnit.SECONDS))
+                println("QEMU ended with ${process.exitValue()}: ${log.readText().trim().lines().last()}")
+                assertTrue("the log explains it", log.readText().isNotBlank())
+            }
             process.destroyForcibly(); process.waitFor(); torn.delete()
             listOf(QemuCommand.QMP_SOCKET, QemuCommand.VNC_SOCKET).forEach { File(home, it).delete() }
             clock = System.nanoTime()
