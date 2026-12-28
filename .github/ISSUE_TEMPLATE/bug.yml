@@ -1,0 +1,18 @@
+name: Bug report
+description: Something does not work
+body:
+  - type: input
+    id: phone
+    attributes: { label: Phone and chip, placeholder: "Pixel 8, Tensor G3" }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: "Android version, phone RAM, WinAdroid version", placeholder: "Android 16, 12 GB, 0.1.0" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: Machine log, description: "Settings > Advanced > Machine log", render: text }

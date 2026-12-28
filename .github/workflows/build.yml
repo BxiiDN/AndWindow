@@ -1,0 +1,133 @@
+name: Build
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+env: { NDK: 28.2.13676358 }
+
+jobs:
+  native:
+    strategy: { matrix: { abi: [arm64-v8a, x86_64] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/${{ matrix.abi }}
+          key: native-${{ matrix.abi }}-${{ env.NDK }}-${{ hashFiles('native/build.sh', 'native/versions.env', 'native/patches/*') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build pkg-config flex bison python3-venv
+          python3 -m venv ~/meson && ~/meson/bin/pip install -q meson==1.9.1
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+          PATH=~/meson/bin:$PATH ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK native/build.sh ${{ matrix.abi }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'native-${{ matrix.abi }}', path: 'app/src/main/jniLibs/${{ matrix.abi }}' }
+
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/firmware
+          key: firmware-${{ hashFiles('native/firmware/**', 'native/versions.env') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq gcc-aarch64-linux-gnu acpica-tools uuid-dev
+          native/firmware/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: firmware, path: app/src/main/assets/firmware }
+
+  app:
+    needs: [native, firmware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/download-artifact@v4
+        with: { name: native-arm64-v8a, path: app/src/main/jniLibs/arm64-v8a }
+      - uses: actions/download-artifact@v4
+        with: { name: firmware, path: app/src/main/assets/firmware }
+      - run: chmod +x app/src/main/jniLibs/*/*.so
+      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/screenshots
+            app/build/reports
+
+  # The binary phones get, on a real ARM processor, with Android's own linker.
+  arm64:
+    needs: [native, firmware]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/download-artifact@v4
+        with: { name: native-arm64-v8a, path: app/src/main/jniLibs/arm64-v8a }
+      - uses: actions/download-artifact@v4
+        with: { name: firmware, path: app/src/main/assets/firmware }
+      - name: Does the emulator start and boot a guest?
+        run: |
+          chmod +x app/src/main/jniLibs/*/*.so
+          sudo apt-get update -q && sudo apt-get install -yq p7zip-full e2fsprogs
+          tools/bionic.sh arm64-v8a "$RUNNER_TEMP/bionic"
+          export BIONIC=$RUNNER_TEMP/bionic
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/test.iso" https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.1-aarch64.iso
+          echo "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd  $RUNNER_TEMP/test.iso" | sha256sum -c
+          python3 tools/boot-test.py
+          ISO=$RUNNER_TEMP/test.iso python3 tools/boot-test.py
+
+  # The real app in the real Android sandbox. PCs emulate x86_64 Android, so this uses that build.
+  device:
+    needs: [native, firmware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/download-artifact@v4
+        with: { name: native-x86_64, path: app/src/main/jniLibs/x86_64 }
+      - uses: actions/download-artifact@v4
+        with: { name: firmware, path: app/src/main/assets/firmware }
+      - run: |
+          chmod +x app/src/main/jniLibs/*/*.so
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -fsSL --retry 5 -o test.iso https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.1-aarch64.iso
+          echo "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd  test.iso" | sha256sum -c
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          ram-size: 5120M
+          disk-size: 12G
+          disable-animations: true
+          script: |
+            adb push test.iso /data/local/tmp/test.iso
+            adb shell chmod 644 /data/local/tmp/test.iso
+            ./gradlew :app:connectedDebugAndroidTest -PtestAbi=x86_64
+            adb pull /sdcard/Android/data/io.github.bxiidn.andwindow/files/shots shots || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device
+          path: |
+            shots
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results

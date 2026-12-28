@@ -1,0 +1,101 @@
+package io.github.bxiidn.andwindow
+
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.bxiidn.andwindow.display.DisplaySession
+import io.github.bxiidn.andwindow.display.Framebuffer
+import io.github.bxiidn.andwindow.vm.Medium
+import io.github.bxiidn.andwindow.vm.QmpClient
+import io.github.bxiidn.andwindow.vm.TouchMode
+import io.github.bxiidn.andwindow.vm.VmConfig
+import io.github.bxiidn.andwindow.vm.VmService
+import io.github.bxiidn.andwindow.vm.VmState
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Runs the real QEMU inside the real app sandbox: seccomp, SELinux, storage and all.
+ * The Linux part needs `adb push alpine.iso /data/local/tmp/test.iso` first.
+ */
+@RunWith(AndroidJUnit4::class)
+class MachineTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as App
+    private val out = File(app.getExternalFilesDir(null), "shots").apply { mkdirs() }
+
+    private fun waitFor(what: String, seconds: Int, check: () -> Boolean) {
+        val end = System.nanoTime() + seconds * 1_000_000_000L
+        while (!check()) {
+            if (System.nanoTime() > end) throw AssertionError("$what: ${app.engine.state.value}\n${app.engine.log.takeIf { it.exists() }?.readText()}")
+            Thread.sleep(250)
+        }
+    }
+
+    private fun open() {
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(4000)
+    }
+
+    private fun shot(name: String) {
+        instrumentation.uiAutomation.takeScreenshot()?.let { b -> File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    private fun lit(fb: Framebuffer): Int { var n = 0; for (i in 0 until fb.width * fb.height) if (fb.pixels.get(i * 4).toInt() != 0 || fb.pixels.get(i * 4 + 1).toInt() != 0) n++; return n }
+
+    private fun boot(config: VmConfig, check: (DisplaySession) -> Unit) {
+        app.settings.update { config }
+        open()
+        instrumentation.runOnMainSync { VmService.start(app) }
+        waitFor("start", 60) { app.engine.state.value == VmState.Running }
+        val session = DisplaySession(app.engine)
+        try {
+            session.open()
+            waitFor("picture of the configured size", 90) { session.framebuffer.value?.let { it.width == config.width && it.height == config.height } == true }
+            check(session)
+        } finally {
+            session.close()
+            app.engine.forceOff()
+            waitFor("stop", 30) { !app.engine.state.value.alive }
+        }
+        assertEquals(VmState.Off, app.engine.state.value)
+    }
+
+    @Test fun firmwareStartsWithEverythingOn() = boot(VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, width = 1360, height = 768, touchMode = TouchMode.MULTITOUCH)) { session ->
+        assertEquals(32L shl 30, app.engine.virtualSize(app.engine.diskFile(app.settings.config.value)))
+        waitFor("something on the screen", 120) { lit(session.framebuffer.value!!) > 200 }
+        app.engine.touch(listOf(QmpClient.Contact(0, QmpClient.Phase.BEGIN, 100, 100)))
+        app.engine.touch(listOf(QmpClient.Contact(0, QmpClient.Phase.END, 100, 100)))
+        app.engine.pause(); waitFor("pause", 10) { app.engine.state.value == VmState.Paused }
+        app.engine.resume(); waitFor("resume", 10) { app.engine.state.value == VmState.Running }
+        shot("firmware")
+    }
+
+    @Test fun linuxBootsAndHearsTheKeyboard() {
+        val iso = File("/data/local/tmp/test.iso")
+        assumeTrue("no test ISO", iso.exists())
+        val own = File(app.filesDir, "test.iso").also { iso.copyTo(it, overwrite = true) }
+        boot(VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Alpine", path = own.path, windows = false))) { session ->
+            val serial = File(app.engine.home, "serial.log")
+            waitFor("boot loader", 180) { serial.readText().contains("starting Boot") }
+            waitFor("login on the serial console", 420) { serial.readText().contains("login:") }
+            var last = -1; var still = 0
+            waitFor("login on the screen", 120) {
+                Thread.sleep(2000)
+                val now = lit(session.framebuffer.value!!)
+                still = if (now == last && now in 400..200_000) still + 1 else 0
+                last = now; still >= 4
+            }
+            shot("linux-login")
+            session.type("root\n"); Thread.sleep(8000)
+            session.type("uname -a; nproc; free -m\n"); Thread.sleep(6000)
+            assertTrue("typing changes the picture", lit(session.framebuffer.value!!) != last)
+            shot("linux-shell")
+        }
+    }
+}

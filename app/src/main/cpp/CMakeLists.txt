@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+project(andwindow C)
+add_library(andwindow SHARED launcher.c)
+target_compile_options(andwindow PRIVATE -Wall -Wextra -Werror)
+target_link_options(andwindow PRIVATE -Wl,-z,max-page-size=16384)

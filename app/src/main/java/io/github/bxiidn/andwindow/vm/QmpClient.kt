@@ -1,0 +1,116 @@
+package io.github.bxiidn.andwindow.vm
+
+import java.io.BufferedReader
+import java.io.Closeable
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** QEMU Machine Protocol: one JSON object per line, replies in order, events in between. */
+class QmpClient(input: InputStream, private val output: OutputStream, private val onEvent: (String) -> Unit) : Closeable {
+    private val reader: BufferedReader = input.bufferedReader()
+    private val replies = LinkedBlockingQueue<JsonObject>()
+    @Volatile private var closed = false
+
+    init {
+        reader.readLine() ?: throw IOException("QMP closed before the greeting")
+        Thread({ readLoop() }, "qmp").apply { isDaemon = true }.start()
+        execute("qmp_capabilities")
+    }
+
+    private fun readLoop() {
+        try {
+            while (true) {
+                val line = reader.readLine() ?: break
+                val msg = Json.parseToJsonElement(line).jsonObject
+                val event = msg["event"]?.jsonPrimitive?.contentOrNull
+                if (event != null) onEvent(event) else replies.put(msg)
+            }
+        } catch (_: IOException) {
+        } finally {
+            closed = true
+            replies.put(CLOSED)
+        }
+    }
+
+    /** Blocking; keep off the main thread. */
+    @Synchronized
+    fun execute(command: String, arguments: (JsonObjectBuilder.() -> Unit)? = null): JsonObject {
+        if (closed) throw IOException("QMP is closed")
+        val msg = buildJsonObject {
+            put("execute", command)
+            if (arguments != null) putJsonObject("arguments", arguments)
+        }
+        output.write((msg.toString() + "\n").toByteArray())
+        output.flush()
+        val reply = replies.poll(60, TimeUnit.SECONDS) // a busy phone can stall QEMU for a while
+        if (reply == null) {
+            // A late reply would be taken for the answer to the next command.
+            close()
+            throw IOException("QMP timed out on $command")
+        }
+        if (reply === CLOSED) throw IOException("QMP closed during $command")
+        reply["error"]?.let { throw IOException("$command: ${it.jsonObject["desc"]?.jsonPrimitive?.contentOrNull}") }
+        return reply
+    }
+
+    fun sendKey(vararg qcodes: String) = execute("send-key") {
+        putJsonArray("keys") { for (k in qcodes) addJsonObject { put("type", "qcode"); put("data", k) } }
+    }
+
+    /** One frame of the virtio touchscreen, in the order QEMU's own displays send it. */
+    fun touch(contacts: List<Contact>) = execute("input-send-event") {
+        putJsonArray("events") {
+            fun mtt(c: Contact, kind: String, axis: String = "x", value: Int = 0) = addJsonObject {
+                put("type", "mtt")
+                putJsonObject("data") {
+                    put("type", kind); put("slot", c.slot); put("tracking-id", if (kind == "end") -1 else c.slot)
+                    put("axis", axis); put("value", value)
+                }
+            }
+            fun button(down: Boolean) = addJsonObject {
+                put("type", "btn")
+                putJsonObject("data") { put("down", down); put("button", "touch") }
+            }
+            for (c in contacts) {
+                if (c.phase == Phase.END) { mtt(c, "end"); continue }
+                mtt(c, if (c.phase == Phase.BEGIN) "begin" else "update")
+                button(true)
+                mtt(c, "data", "x", c.x)
+                mtt(c, "data", "y", c.y)
+            }
+            if (contacts.all { it.phase == Phase.END }) button(false)
+        }
+    }
+
+    enum class Phase { BEGIN, UPDATE, END }
+
+    /** Axes run from 0 to [AXIS_MAX] whatever the display size. */
+    data class Contact(val slot: Int, val phase: Phase, val x: Int, val y: Int)
+
+    override fun close() {
+        closed = true
+        runCatching { output.close() }
+        runCatching { reader.close() }
+    }
+
+    companion object {
+        const val AXIS_MAX = 0x7fff
+        const val MAX_CONTACTS = 10
+        private val CLOSED = JsonObject(emptyMap())
+    }
+}

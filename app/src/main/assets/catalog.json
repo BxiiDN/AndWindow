@@ -1,0 +1,181 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "win11-25h2",
+   "name": "Windows 11 25H2",
+   "windows": true,
+   "publisher": "Microsoft",
+   "about": {
+    "en": "Home and Pro for ARM64, build 26200.6584, straight from Microsoft's servers. Needs your own licence to activate.",
+    "in": "Home dan Pro untuk ARM64, build 26200.6584, langsung dari server Microsoft. Aktivasi memerlukan lisensi Anda sendiri."
+   },
+   "files": [
+    {
+     "language": "en-US",
+     "label": "English (US)",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_en-us.iso",
+     "size": 7299147776,
+     "sha256": "32cde0071ed8086b29bb6c8c3bf17ba9e3cdf43200537434a811a9b6cc2711a1"
+    },
+    {
+     "language": "ar-SA",
+     "label": "العربية",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_ar-sa.iso",
+     "size": 7243694080
+    },
+    {
+     "language": "cs-CZ",
+     "label": "Čeština",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_cs-cz.iso",
+     "size": 7145426944
+    },
+    {
+     "language": "de-DE",
+     "label": "Deutsch",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_de-de.iso",
+     "size": 7312701440
+    },
+    {
+     "language": "en-GB",
+     "label": "English (UK)",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_en-gb.iso",
+     "size": 7306639360
+    },
+    {
+     "language": "es-ES",
+     "label": "Español",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_es-es.iso",
+     "size": 7298363392
+    },
+    {
+     "language": "es-MX",
+     "label": "Español (México)",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_es-mx.iso",
+     "size": 7248156672
+    },
+    {
+     "language": "fr-CA",
+     "label": "Français (Canada)",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_fr-ca.iso",
+     "size": 7222740992
+    },
+    {
+     "language": "fr-FR",
+     "label": "Français",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_fr-fr.iso",
+     "size": 7305908224
+    },
+    {
+     "language": "it-IT",
+     "label": "Italiano",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_it-it.iso",
+     "size": 7200847872
+    },
+    {
+     "language": "ja-JP",
+     "label": "日本語",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_ja-jp.iso",
+     "size": 7448485888
+    },
+    {
+     "language": "ko-KR",
+     "label": "한국어",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_ko-kr.iso",
+     "size": 7252461568
+    },
+    {
+     "language": "pl-PL",
+     "label": "Polski",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_pl-pl.iso",
+     "size": 7173562368
+    },
+    {
+     "language": "pt-BR",
+     "label": "Português (Brasil)",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_pt-br.iso",
+     "size": 7238950912
+    },
+    {
+     "language": "pt-PT",
+     "label": "Português",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_pt-pt.iso",
+     "size": 7207047168
+    },
+    {
+     "language": "ru-RU",
+     "label": "Русский",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_ru-ru.iso",
+     "size": 7253645312
+    },
+    {
+     "language": "sv-SE",
+     "label": "Svenska",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_sv-se.iso",
+     "size": 7152680960
+    },
+    {
+     "language": "th-TH",
+     "label": "ไทย",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_th-th.iso",
+     "size": 7193094144
+    },
+    {
+     "language": "tr-TR",
+     "label": "Türkçe",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_tr-tr.iso",
+     "size": 7187496960
+    },
+    {
+     "language": "uk-UA",
+     "label": "Українська",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_uk-ua.iso",
+     "size": 7190212608
+    },
+    {
+     "language": "zh-CN",
+     "label": "简体中文",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_zh-cn.iso",
+     "size": 7575801856
+    },
+    {
+     "language": "zh-TW",
+     "label": "繁體中文",
+     "url": "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENT_CONSUMER_A64FRE_zh-tw.iso",
+     "size": 7496980480
+    }
+   ]
+  },
+  {
+   "id": "win11-latest",
+   "name": "Windows 11",
+   "windows": true,
+   "publisher": "Microsoft",
+   "page": "https://www.microsoft.com/software-download/windows11arm64",
+   "about": {
+    "en": "The newest release from Microsoft's own download page. Pick a language there; the download comes back to WinAdroid.",
+    "in": "Rilis terbaru dari halaman unduhan resmi Microsoft. Pilih bahasa di sana; unduhannya kembali ke WinAdroid."
+   },
+   "files": []
+  },
+  {
+   "id": "alpine",
+   "name": "Alpine Linux 3.25",
+   "windows": false,
+   "publisher": "Alpine Linux",
+   "about": {
+    "en": "A tiny Linux that starts in moments. Use it to check that virtual machines work on your phone before the big download.",
+    "in": "Linux mungil yang cepat menyala. Pakai untuk memastikan mesin virtual jalan di ponsel Anda sebelum unduhan besar."
+   },
+   "files": [
+    {
+     "language": "en-US",
+     "label": "English",
+     "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.1-aarch64.iso",
+     "size": 106985472,
+     "sha256": "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd"
+    }
+   ]
+  }
+ ]
+}

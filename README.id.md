@@ -1,0 +1,46 @@
+<p align="center"><img src="docs/images/hero-id.webp" alt="Peluncur WinAdroid: kosong, mengunduh, berjalan" width="820"></p>
+
+# AndWindow
+
+[English](README.md) · **Bahasa Indonesia**
+
+WinAdroid menjalankan Windows 11 ARM di dalam jendela pada ponsel Android. Tidak ada yang di-flash, ponsel tidak perlu dinyalakan ulang, dan tidak butuh root maupun komputer. Pilih Windows di katalog, tunggu unduhan selesai, lalu tekan Pasang.
+
+[**Unduh WinAdroid.apk**](https://github.com/BxiiDN/AndWindow/releases/latest)
+
+> [!IMPORTANT]
+> **Jalannya lambat.** Ponsel tidak mengizinkan aplikasi memakai fitur virtualisasi prosesor, jadi setiap instruksi Windows diterjemahkan lewat perangkat lunak. Pemasangan makan waktu berjam-jam. Desktopnya cocok untuk mencoba-coba dan alat ringan, bukan untuk game atau kerja harian. Versi 0.1.0 belum dicoba di ponsel fisik; [docs/AUDIT.md](docs/AUDIT.md) mencatat persis apa saja yang sudah diuji.
+
+## Fitur
+
+- **Katalog.** Windows 11 25H2 ARM64 dalam 22 bahasa, langsung dari server Microsoft. Unduhan bisa dijeda, dilanjutkan, dan tahan koneksi putus. Rilis terbaru diambil lewat halaman Microsoft yang dibuka di dalam aplikasi. ISO milik sendiri juga bisa dipakai dan dibaca di tempatnya, tanpa disalin.
+- **Pemasangan otomatis.** File jawaban membagi disk virtual, melewati pemeriksaan TPM dan Secure Boot yang tak mungkin lolos di mesin virtual, membuat akun lokal, serta memasang driver jaringan dan sentuhan.
+- **Memori, core, penyimpanan, layar.** RAM 2 GB sampai tiga perempat RAM ponsel, 1 sampai 16 core, disk 32 GB sampai 1 TB di memori internal atau kartu SD, resolusi bebas dari 640×480 sampai 3840×2400.
+- **Tiga mode sentuh.** Langsung (ketuk di tempat yang ingin diklik), trackpad (menggerakkan penunjuk), dan multi-sentuh (Windows melihat layar sentuh sungguhan).
+- **Papan ketik.** Papan ketik ponsel, papan ketik dan tetikus fisik, plus tombol Start, Alt+Tab, Ctrl+Alt+Del, dan lainnya.
+- **Suara, internet, jeda, dan mesin yang tetap berjalan** saat Anda membuka aplikasi lain.
+
+## Arti "akselerasi GPU" di sini
+
+GPU ponsel menggambar dan menskalakan layar Windows lewat OpenGL ES. 3D di dalam Windows tetap memakai prosesor, karena belum ada driver 3D bertanda tangan resmi untuk GPU virtual di Windows ARM64.
+
+## Kebutuhan
+
+| | |
+|---|---|
+| Ponsel | ARM 64-bit, Android 10 atau lebih baru |
+| RAM | Minimal 8 GB, disarankan 12 GB ke atas |
+| Ruang kosong | 35 GB: ISO 7,3 GB dan Windows membesar melewati 20 GB |
+| Lisensi | Lisensi Windows milik Anda. Tanpa aktivasi, muncul tanda air. |
+
+Android bisa menghentikan aplikasi yang memakai memori atau proses sebanyak ini. Jika Windows hilang saat Anda membuka aplikasi lain, kurangi RAM-nya. Di Android 14 ke atas, menyalakan *Nonaktifkan batasan proses turunan* di Opsi pengembang juga membantu.
+
+## Membangun sendiri
+
+Lihat [docs/BUILDING.md](docs/BUILDING.md) dan [docs/TESTING.md](docs/TESTING.md) (bahasa Inggris). Semua sumber pihak ketiga dikunci dengan SHA-256.
+
+## Lisensi
+
+Aplikasi ini berlisensi [GPL-2.0-or-later](LICENSE). QEMU, EDK II, driver virtio, huruf, dan komponen lain memakai lisensinya masing-masing; lihat [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Proyek ini tidak berafiliasi dengan Microsoft dan tidak didukung olehnya. Windows adalah merek dagang grup perusahaan Microsoft. Tidak ada perangkat lunak Microsoft di dalam aplikasi; aplikasi hanya mengunduhnya dari Microsoft atas permintaan Anda.
