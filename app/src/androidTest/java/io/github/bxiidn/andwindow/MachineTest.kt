@@ -136,7 +136,13 @@ class MachineTest {
         assertEquals(said, 0, p.waitFor())
     }
 
-    private fun onScreen(text: Int) = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(app.getString(text)).orEmpty().isNotEmpty()
+    /** Android's own search by text finds nothing in Compose, so walk through what is there. */
+    private fun onScreen(text: Int): Boolean {
+        val wanted = app.getString(text)
+        fun has(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean = node != null &&
+            (node.text?.toString() == wanted || node.contentDescription?.toString() == wanted || (0 until node.childCount).any { has(node.getChild(it)) })
+        return has(instrumentation.uiAutomation.rootInActiveWindow)
+    }
 
     private fun install(medium: File, check: () -> Unit) {
         app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path)) }
