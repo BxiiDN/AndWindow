@@ -179,4 +179,24 @@
     <string name="tip_phantom">Jika Android menutup Windows di latar belakang, nyalakan “Nonaktifkan batasan proses turunan” di Opsi pengembang.</string>
     <string name="error_continue">Sesi tersimpan tidak bisa dilanjutkan (%1$s). Coba lagi, atau pilih Mulai ulang untuk menyala dari disk.</string>
     <string name="error_changed">file atau perangkat keras mesin berubah</string>
+    <string name="channel_ready">Windows terpasang</string>
+    <string name="notification_installing">Memasang Windows, %1$d%%</string>
+    <string name="notification_installing_text">Tidak ada yang perlu dilakukan sampai selesai.</string>
+    <string name="notification_ready">Windows sudah terpasang</string>
+    <string name="notification_ready_text">Ketuk untuk menyelesaikan pengaturannya.</string>
+    <string name="home_installing">Memasang %1$s</string>
+    <string name="home_saved_install">Pemasangan dilanjutkan dari titik terakhir.</string>
+    <string name="install_copy">Menyalin Windows</string>
+    <string name="install_copy_about">Ke disk virtual. Ini bagian yang paling lama.</string>
+    <string name="install_prepare">Menyiapkan perangkat</string>
+    <string name="install_prepare_about">Windows menyala dari disknya sendiri dan mengenali perangkat kerasnya.</string>
+    <string name="install_enter">Lanjut di Windows</string>
+    <string name="install_enter_about">Layarnya terbuka sendiri untuk pengaturan terakhir.</string>
+    <string name="install_step_done">Selesai</string>
+    <string name="install_look">Lihat layar</string>
+    <string name="install_minutes">Berjalan %1$d menit</string>
+    <string name="install_hours">Berjalan %1$d jam %2$d menit</string>
+    <string name="install_note">Anda boleh membuka aplikasi lain atau mematikan layar ponsel. Biarkan pengisi daya terpasang.</string>
+    <string name="install_stuck">Tidak ada kemajuan selama %1$d menit. Mungkin Windows menunggu jawaban.</string>
+    <string name="install_done">Windows sudah terpasang. Pengaturan terakhir dilanjutkan di sini.</string>
 </resources>

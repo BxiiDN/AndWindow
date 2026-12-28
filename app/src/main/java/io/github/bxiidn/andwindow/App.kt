@@ -18,12 +18,14 @@ class App : Application() {
         downloads = Downloads(this)
         getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
             NotificationChannel(CHANNEL_VM, getString(R.string.channel_vm), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_READY, getString(R.string.channel_ready), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHANNEL_DOWNLOAD, getString(R.string.channel_download), NotificationManager.IMPORTANCE_LOW),
         ))
     }
 
     companion object {
         const val CHANNEL_VM = "vm"
+        const val CHANNEL_READY = "ready"
         const val CHANNEL_DOWNLOAD = "download"
     }
 }

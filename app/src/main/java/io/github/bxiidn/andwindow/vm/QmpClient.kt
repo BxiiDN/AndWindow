@@ -14,8 +14,10 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -67,6 +69,10 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         reply["error"]?.let { throw IOException("$command: ${it.jsonObject["desc"]?.jsonPrimitive?.contentOrNull}") }
         return reply
     }
+
+    /** Bytes the guest has written to [drive] since QEMU started. */
+    fun written(drive: String): Long = execute("query-blockstats")["return"]!!.jsonArray.map { it.jsonObject }
+        .first { it["device"]?.jsonPrimitive?.contentOrNull == drive }["stats"]!!.jsonObject["wr_bytes"]!!.jsonPrimitive.long
 
     fun sendKey(vararg qcodes: String) = execute("send-key") {
         putJsonArray("keys") { for (k in qcodes) addJsonObject { put("type", "qcode"); put("data", k) } }

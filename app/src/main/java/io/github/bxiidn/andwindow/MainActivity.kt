@@ -50,6 +50,7 @@ import io.github.bxiidn.andwindow.ui.*
 import io.github.bxiidn.andwindow.vm.DeviceCheck
 import io.github.bxiidn.andwindow.vm.DeviceFacts
 import io.github.bxiidn.andwindow.vm.Medium
+import io.github.bxiidn.andwindow.vm.Setup
 import io.github.bxiidn.andwindow.vm.VmEngine
 import io.github.bxiidn.andwindow.vm.VmService
 import io.github.bxiidn.andwindow.vm.VmState
@@ -80,6 +81,24 @@ class MainActivity : ComponentActivity() {
         val saved by app.engine.saved.collectAsStateWithLifecycle()
         val problem by app.engine.problem.collectAsStateWithLifecycle()
         LaunchedEffect(problem) { problem?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); app.engine.problemSeen() } }
+        val install by app.engine.install.collectAsStateWithLifecycle()
+        val ready by app.engine.ready.collectAsStateWithLifecycle()
+        LaunchedEffect(ready) {
+            if (ready) {
+                app.engine.readySeen()
+                route = Route.VM
+                Toast.makeText(this@MainActivity, R.string.install_done, Toast.LENGTH_LONG).show()
+            }
+        }
+        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        fun notifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        // Setup needs no one to watch it, so the launcher stays and tells how far it is.
+        fun begin(fresh: Boolean = false) {
+            notifications()
+            if (fresh) app.engine.discardSession()
+            VmService.start(this)
+            route = if (config.installsAlone || config.setup != Setup.NONE) Route.HOME else Route.VM
+        }
         var starting by remember { mutableStateOf(false) }
         var forcing by remember { mutableStateOf(false) }
         var webEntry by remember { mutableStateOf<CatalogEntry?>(null) }
@@ -99,9 +118,6 @@ class MainActivity : ComponentActivity() {
                 app.settings.update { it.copy(medium = app.downloads.medium(done)) }
             }
         }
-        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        fun notifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
-
         fun use(medium: Medium) {
             app.settings.update { it.copy(medium = medium) }
             route = Route.HOME
@@ -113,13 +129,13 @@ class MainActivity : ComponentActivity() {
         BackHandler(route != Route.HOME) { route = if (route == Route.WEB) Route.CATALOG else if (route == Route.LOG) Route.SETTINGS else Route.HOME }
         when (route) {
             Route.HOME -> HomeScreen(
-                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, moving = !vm.alive),
+                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, install, moving = !vm.alive),
                 HomeActions(
                     primary = {
                         when {
                             vm.alive -> route = Route.VM
                             config.medium == null && !config.installed && !saved -> route = Route.CATALOG
-                            else -> { notifications(); VmService.start(this); route = Route.VM }
+                            else -> begin()
                         }
                     },
                     secondary = {
@@ -167,7 +183,7 @@ class MainActivity : ComponentActivity() {
         // Asked nicely already, or in no state to listen: offer the plug, but never pull it unasked.
         if (forcing && vm.alive) Confirm(stringResource(R.string.vm_force), stringResource(R.string.vm_force_about), stringResource(R.string.vm_force), { forcing = false }) { forcing = false; app.engine.forceOff() }
         if (starting) Confirm(stringResource(R.string.fresh_title), stringResource(R.string.fresh_text), stringResource(R.string.action_fresh), { starting = false }) {
-            starting = false; app.engine.discardSession(); VmService.start(this); route = Route.VM
+            starting = false; begin(fresh = true)
         }
         tile?.let { Sheet({ tile = null }) { when (it) {
             Tile.RAM -> RamEditor(config, device, change)

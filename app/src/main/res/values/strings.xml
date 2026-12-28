@@ -180,4 +180,24 @@
     <string name="tip_phantom">If Android closes Windows in the background, turn on “Disable child process restrictions” in Developer options.</string>
     <string name="error_continue">The saved session could not be continued (%1$s). Try again, or choose Restart to start from the disk.</string>
     <string name="error_changed">the machine\'s files or hardware changed</string>
+    <string name="channel_ready">Windows is installed</string>
+    <string name="notification_installing">Installing Windows, %1$d%%</string>
+    <string name="notification_installing_text">Nothing to do until it is finished.</string>
+    <string name="notification_ready">Windows is installed</string>
+    <string name="notification_ready_text">Tap to finish setting it up.</string>
+    <string name="home_installing">Installing %1$s</string>
+    <string name="home_saved_install">The installation goes on where it stopped.</string>
+    <string name="install_copy">Copy Windows</string>
+    <string name="install_copy_about">Onto the virtual disk. This is the longest part.</string>
+    <string name="install_prepare">Set up devices</string>
+    <string name="install_prepare_about">Windows starts from its own disk and gets to know its hardware.</string>
+    <string name="install_enter">Continue in Windows</string>
+    <string name="install_enter_about">Its screen opens by itself for the last part of the setup.</string>
+    <string name="install_step_done">Done</string>
+    <string name="install_look">See screen</string>
+    <string name="install_minutes">Running for %1$d min</string>
+    <string name="install_hours">Running for %1$d h %2$d min</string>
+    <string name="install_note">You can use other apps or turn the screen off. Keep the phone plugged in.</string>
+    <string name="install_stuck">Nothing has happened for %1$d minutes. Windows may be waiting for an answer.</string>
+    <string name="install_done">Windows is installed. The last part of the setup goes on here.</string>
 </resources>

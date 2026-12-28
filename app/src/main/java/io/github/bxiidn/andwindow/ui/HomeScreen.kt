@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import io.github.bxiidn.andwindow.R
 import io.github.bxiidn.andwindow.download.DownloadState
 import io.github.bxiidn.andwindow.vm.DeviceReport
+import io.github.bxiidn.andwindow.vm.InstallProgress
+import io.github.bxiidn.andwindow.vm.Installation
+import io.github.bxiidn.andwindow.vm.Setup
 import io.github.bxiidn.andwindow.vm.TouchMode
 import io.github.bxiidn.andwindow.vm.VmConfig
 import io.github.bxiidn.andwindow.vm.VmState
@@ -71,19 +74,23 @@ data class HomeState(
     /** A saved session is waiting. */
     val saved: Boolean = false,
     val report: DeviceReport? = null,
+    val install: InstallProgress? = null,
     /** Off for screenshots, and while the VM runs: drawing would take processor time from Windows. */
     val moving: Boolean = true,
 ) {
     val guest get() = config.medium?.takeIf { !it.windows }?.name ?: "Windows"
     val downloading get() = download?.phase == DownloadState.Phase.RUNNING || download?.phase == DownloadState.Phase.VERIFYING
 
-    val light get() = when (vm) {
+    /** Set while Windows installs without needing its screen. */
+    val installing get() = if (vm.alive && config.setup != Setup.NONE) install ?: InstallProgress(config.setup, Installation.percent(config.setup, 0)) else null
+
+    val light get() = installing?.let { .1f + .8f * it.percent / 100 } ?: when (vm) {
         VmState.Running -> 1f
         VmState.Booting, is VmState.Preparing -> .52f
         VmState.Paused, VmState.Stopping, VmState.Saving -> .34f
         else -> if (saved) .22f else if (downloading) .12f + .40f * download!!.fraction else 0f
     }
-    val openness get() = when (vm) {
+    val openness get() = installing?.let { .3f + .6f * it.percent / 100 } ?: when (vm) {
         VmState.Running -> 1f
         VmState.Booting, is VmState.Preparing -> .72f
         VmState.Paused, VmState.Stopping, VmState.Saving -> .45f
@@ -142,6 +149,7 @@ private fun Header(on: HomeActions, modifier: Modifier) {
 
 @Composable
 private fun Controls(state: HomeState, on: HomeActions) {
+    state.installing?.let { InstallPanel(it, state.vm, headline(state), on); return }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(headline(state), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = Room.Cream)
         Text(subline(state), style = MaterialTheme.typography.bodyLarge, color = Room.Mist, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -200,11 +208,10 @@ private fun Panel(content: @Composable () -> Unit) {
 
 @Composable
 private fun headline(s: HomeState): String = when (s.vm) {
-    VmState.Running -> stringResource(R.string.home_running, s.guest)
+    VmState.Running, VmState.Booting, is VmState.Preparing -> stringResource(if (s.installing != null) R.string.home_installing else if (s.vm == VmState.Running) R.string.home_running else R.string.home_starting, s.guest)
     VmState.Paused -> stringResource(R.string.home_paused, s.guest)
     VmState.Stopping -> stringResource(R.string.home_stopping, s.guest)
     VmState.Saving -> stringResource(R.string.home_saving, s.guest)
-    VmState.Booting, is VmState.Preparing -> stringResource(R.string.home_starting, s.guest)
     is VmState.Failed -> stringResource(R.string.home_failed, s.guest)
     VmState.Off -> when {
         s.saved -> stringResource(R.string.home_saved, s.guest)
@@ -227,7 +234,7 @@ private fun subline(s: HomeState): String = when (val vm = s.vm) {
     is VmState.Failed -> vm.message
     VmState.Off -> when {
         s.downloading -> downloadLine(s.download!!)
-        s.saved -> stringResource(R.string.home_saved_sub)
+        s.saved -> stringResource(if (s.config.setup != Setup.NONE) R.string.home_saved_install else R.string.home_saved_sub)
         s.config.installed -> stringResource(R.string.home_off_sub, bytes(s.diskUsed), s.config.diskGb)
         s.config.medium != null -> s.config.medium.name
         else -> stringResource(R.string.home_none_sub)

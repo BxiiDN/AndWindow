@@ -142,6 +142,33 @@ class VmTest {
         assertEquals("half a line is not a boot yet", emptyList<Any>(), BootWatcher.parse(disk.dropLast(30)))
     }
 
+    @Test fun aMissedKeyPressShowsAsTheFirmwareShell() {
+        // Copied from a real start in which nobody pressed the key Windows' disc asks for.
+        val shell = "BdsDxe: starting Boot0003 \"EFI Internal Shell\" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)\r\n"
+        assertEquals(listOf(BootWatcher.Source.SHELL), BootWatcher.parse(shell))
+    }
+
+    @Test fun installationEndsWithTheSecondStartFromDisk() {
+        val seen = mutableListOf(Setup.COPYING)
+        for (boot in listOf(BootWatcher.Source.DISC, BootWatcher.Source.SHELL, BootWatcher.Source.DISC, BootWatcher.Source.DISK, BootWatcher.Source.DISK, BootWatcher.Source.DISK)) seen += Installation.after(seen.last(), boot)
+        assertEquals(listOf(Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.PREPARING, Setup.NONE, Setup.NONE), seen)
+    }
+
+    @Test fun progressOnlyGrowsAndNeverPromisesTheNextStage() {
+        val copying = (0..40).map { Installation.percent(Setup.COPYING, it.toLong() shl 30) }
+        val preparing = (0..40).map { Installation.percent(Setup.PREPARING, it.toLong() shl 28) }
+        val all = copying + preparing
+        assertEquals(0, all.first()); assertEquals(all.sorted(), all); assertEquals(99, all.last())
+        assertTrue("a stage ends below where the next begins", copying.last() < preparing.first())
+    }
+
+    @Test fun onlyWindowsThatAnswersItselfInstallsWithoutAScreen() {
+        val c = VmConfig(medium = Medium("w"))
+        assertTrue(c.installsAlone); assertFalse(c.copy(autoInstall = false).installsAlone); assertFalse(c.copy(installed = true).installsAlone)
+        assertFalse(VmConfig().installsAlone); assertFalse(VmConfig(medium = Medium("l", windows = false)).installsAlone)
+        assertFalse(InstallProgress(Setup.COPYING, 3, quietMinutes = 29).stuck); assertTrue(InstallProgress(Setup.COPYING, 3, quietMinutes = 30).stuck)
+    }
+
     @Test fun qmpTalksInOrder() {
         val toClient = PipedOutputStream(); val fromClient = PipedInputStream()
         val events = LinkedBlockingQueue<String>(); val got = LinkedBlockingQueue<String>()

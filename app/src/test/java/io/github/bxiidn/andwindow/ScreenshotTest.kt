@@ -62,6 +62,11 @@ class ScreenshotTest {
     @Test fun homeNarrow() = home("home-narrow", "en-w320dp-h640dp-port-xhdpi", HomeState(VmConfig(medium = medium, installed = true), VmState.Running))
     @Test fun homeNarrowSaved() = home("home-narrow-in", "in-w320dp-h640dp-port-xhdpi", HomeState(VmConfig(medium = medium, installed = true), saved = true))
     @Test fun homeSaved() = home("home-saved-in", "in-$phone", HomeState(VmConfig(medium = medium, installed = true), saved = true, diskUsed = 19_000_000_000))
+    private fun installing(stage: Setup) = VmConfig(medium = medium, ramMb = 6144, setup = stage, installed = stage == Setup.PREPARING)
+    @Test fun homeInstalling() = home("home-installing", "en-$phone", HomeState(installing(Setup.COPYING), VmState.Running, install = InstallProgress(Setup.COPYING, 42, 72)))
+    @Test fun homeInstallingIndonesian() = home("home-installing-in", "in-$phone", HomeState(installing(Setup.COPYING), VmState.Running, install = InstallProgress(Setup.COPYING, 42, 72)))
+    @Test fun homeInstallingWide() = home("home-installing-wide", "in-$wide", HomeState(installing(Setup.PREPARING), VmState.Running, install = InstallProgress(Setup.PREPARING, 86, 190)))
+    @Test fun homeInstallingStuck() = home("home-installing-stuck", "in-w320dp-h1000dp-port-xhdpi", HomeState(installing(Setup.COPYING), VmState.Running, install = InstallProgress(Setup.COPYING, 12, 60, 34)))
     @Test fun check() = shoot("check-in", "in-w412dp-h1750dp-port-xhdpi") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
     @Test fun checkEnglish() = shoot("check", "en-$phone") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
 

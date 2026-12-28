@@ -39,7 +39,12 @@ data class VmConfig(
     val userName: String = "User",
     /** The firmware has started an operating system from the virtual disk at least once. */
     val installed: Boolean = false,
+    /** How far the automatic installation has come; the launcher shows it instead of the screen. */
+    val setup: Setup = Setup.NONE,
 ) {
+    /** Starting now would install Windows without asking anything. */
+    val installsAlone get() = !installed && autoInstall && medium?.windows == true
+
     /** Clamp everything that reaches the QEMU command line; a hand-edited file must not break the VM. */
     fun sanitized() = copy(
         ramMb = (ramMb / 256 * 256).coerceIn(MIN_RAM_MB, MAX_RAM_MB),

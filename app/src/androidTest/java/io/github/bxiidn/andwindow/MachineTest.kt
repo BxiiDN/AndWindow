@@ -6,8 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.bxiidn.andwindow.display.DisplaySession
 import io.github.bxiidn.andwindow.display.Framebuffer
+import io.github.bxiidn.andwindow.vm.BootWatcher
 import io.github.bxiidn.andwindow.vm.Medium
 import io.github.bxiidn.andwindow.vm.QmpClient
+import io.github.bxiidn.andwindow.vm.Setup
 import io.github.bxiidn.andwindow.vm.TouchMode
 import io.github.bxiidn.andwindow.vm.VmConfig
 import io.github.bxiidn.andwindow.vm.VmService
@@ -125,6 +127,65 @@ class MachineTest {
             session.type("echo still here\n"); Thread.sleep(5000)
             assertTrue("the guest still listens", lit(session.framebuffer.value!!) > before + CURSOR)
             guestShot(session.framebuffer.value!!, "linux-continued")
+        }
+    }
+
+    private fun qemuImg(vararg args: String) {
+        val p = ProcessBuilder(listOf(File(app.applicationInfo.nativeLibraryDir, "libqemu-img.so").path) + args).redirectErrorStream(true).start()
+        val said = p.inputStream.bufferedReader().readText()
+        assertEquals(said, 0, p.waitFor())
+    }
+
+    private fun onScreen(text: Int) = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(app.getString(text)).orEmpty().isNotEmpty()
+
+    private fun install(medium: File, check: () -> Unit) {
+        app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path)) }
+        open()
+        instrumentation.runOnMainSync { VmService.start(app) }
+        try { check() } finally {
+            app.engine.forceOff()
+            waitFor("stop", 30) { !app.engine.state.value.alive }
+            app.engine.deleteDisk()
+        }
+    }
+
+    /** Linux on the virtual disk stands in for a Windows that has just been copied there. */
+    @Test fun installationStaysInTheLauncherAndEndsInWindows() {
+        val iso = File("/data/local/tmp/test.iso")
+        assumeTrue("no test ISO", iso.exists())
+        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val own = File(app.filesDir, "test.iso").also { iso.copyTo(it, overwrite = true) }
+        app.engine.deleteDisk()
+        val disk = app.engine.diskFile(VmConfig()).also { it.parentFile!!.mkdirs() }
+        qemuImg("convert", "-O", "qcow2", own.path, disk.path)
+        qemuImg("resize", "-q", "-f", "qcow2", disk.path, "32G")
+        val notifications = app.getSystemService(android.app.NotificationManager::class.java)
+        fun told(text: Int) = notifications.activeNotifications.any { it.notification.extras.getCharSequence("android.title")?.toString() == app.getString(text) }
+        install(own) {
+            waitFor("first start from the disk", 240) { app.settings.config.value.setup == Setup.PREPARING }
+            waitFor("progress", 30) { app.engine.install.value?.stage == Setup.PREPARING }
+            waitFor("the launcher shows it", 30) { onScreen(R.string.install_prepare) }
+            assertTrue("no screen yet", !onScreen(R.string.vm_controls))
+            shot("installing")
+            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            Thread.sleep(2000)
+            app.engine.reset()
+            waitFor("second start from the disk", 240) { app.settings.config.value.setup == Setup.NONE }
+            waitFor("a notification calls the user back", 30) { told(R.string.notification_ready) }
+            open()
+            waitFor("the machine's screen opens", 30) { onScreen(R.string.vm_controls) }
+            waitFor("the notification is gone", 30) { !told(R.string.notification_ready) }
+            shot("installed")
+        }
+    }
+
+    @Test fun aDiscThatDidNotStartIsTriedAgain() {
+        val blank = File(app.filesDir, "blank.iso").also { it.writeBytes(ByteArray(1 shl 20)) }
+        app.engine.deleteDisk()
+        install(blank) {
+            val serial = File(app.engine.home, "serial.log")
+            waitFor("second try", 240) { BootWatcher.parse(serial.readText()).count { it == BootWatcher.Source.SHELL } >= 2 }
+            assertEquals(Setup.COPYING, app.settings.config.value.setup)
         }
     }
 

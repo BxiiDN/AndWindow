@@ -61,6 +61,16 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** Something to tell the user that did not end the machine. */
     val problem: StateFlow<String?> = problemFlow.asStateFlow()
     fun problemSeen() { problemFlow.value = null }
+    private val installFlow = MutableStateFlow<InstallProgress?>(null)
+    /** Set while Windows installs by itself. */
+    val install: StateFlow<InstallProgress?> = installFlow.asStateFlow()
+    private val readyFlow = MutableStateFlow(false)
+    /** The installation is through and Windows goes on at its own screen, where the user belongs now. */
+    val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
+    fun readySeen() { readyFlow.value = false }
+    /** Written by the current stage before this QEMU process, and by this process before the stage. */
+    @Volatile private var writtenBefore = 0L
+    @Volatile private var writtenAtStage = 0L
     @Volatile private var resuming: Session? = null
     @Volatile private var resumeError: String? = null
     @Volatile private var withMedium = false
@@ -114,10 +124,18 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         resuming = session
         resumeError = null
         try {
-            val config = (session?.config ?: settings.config.value).also { active = it }
+            var config = (session?.config ?: settings.config.value).also { active = it }
             serial.writeText("")
             val firmware = extractFirmware()
             val disk = if (session != null) diskFile(config) else prepareDisk(config)
+            // A half-finished copy starts over; the second stage goes on by itself, whatever is in the drive.
+            if (session == null) {
+                settings.update { it.copy(setup = if (it.installsAlone) Setup.COPYING else if (it.installed) it.setup else Setup.NONE) }
+                config = settings.config.value.also { active = it } // a new disk has no Windows on it
+            }
+            writtenBefore = session?.written ?: 0
+            writtenAtStage = 0
+            readyFlow.value = false
             // Once Windows starts from its disk the install disc is dead weight.
             iso = config.medium?.takeIf { if (session != null) session.medium else !(config.installed && it.windows) }?.let(::openMedium)
             if (session?.medium == true && iso == null) throw IOException(context.getString(R.string.error_iso, config.medium?.name))
@@ -144,6 +162,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             qmp?.close(); qmp = null
             pid = 0
             active = null
+            installFlow.value = null
+            readyFlow.value = false
             runCatching { iso?.close() }
             dns?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         }
@@ -197,8 +217,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // The description comes last, once memory and disk are safely on storage.
             sync(sessionState)
             sync(diskFile(config))
+            val written = writtenBefore + client.written("disk") - writtenAtStage
             val next = File(home, "session.new")
-            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length())))
+            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length(), written)))
             sync(next)
             if (!next.renameTo(sessionFile)) throw IOException("rename ${next.name}")
             sync(home)
@@ -261,16 +282,57 @@ class VmEngine(private val context: Context, private val settings: Settings) {
 
     private fun followFirmware() {
         var seen = 0
+        var retries = 0
+        val clock = InstallClock()
         while (pid != 0) {
             val text = serial.takeIf { it.exists() }?.readText().orEmpty()
             val starts = BootWatcher.parse(text)
-            for (boot in starts.drop(seen)) when (boot) {
-                // Windows' disc asks for a key press and gives up after five seconds. Linux boot menus stop at any key.
-                BootWatcher.Source.DISC -> if (active?.medium?.windows == true) pressAnyKey()
-                BootWatcher.Source.DISK -> settings.update { it.copy(installed = true) }
+            for (boot in starts.drop(seen)) {
+                when (boot) {
+                    // Windows' disc asks for a key press and gives up after five seconds. Linux boot menus stop at any key.
+                    BootWatcher.Source.DISC -> if (active?.medium?.windows == true) pressAnyKey()
+                    BootWatcher.Source.DISK -> settings.update { it.copy(installed = true) }
+                    // The phone was too busy to press it in time: nobody would notice, so try again.
+                    BootWatcher.Source.SHELL -> if (settings.config.value.setup == Setup.COPYING && retries++ < DISC_RETRIES) qmp?.execute("system_reset")
+                }
+                advance(boot)
             }
             seen = starts.size
+            clock.look()
             Thread.sleep(500)
+        }
+    }
+
+    private fun advance(boot: BootWatcher.Source) {
+        val before = settings.config.value.setup
+        val now = Installation.after(before, boot)
+        if (now == before) return
+        writtenBefore = 0
+        writtenAtStage = qmp?.written("disk") ?: 0
+        settings.update { it.copy(setup = now) }
+        if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true }
+    }
+
+    /** Turns what the disk does into progress for the launcher. */
+    private inner class InstallClock {
+        private val start = System.nanoTime()
+        private var busy = start
+        private var last = -1L
+        private var next = start
+
+        fun look() {
+            val stage = settings.config.value.setup
+            val now = System.nanoTime()
+            if (stage == Setup.NONE || now < next) return
+            next = now + TimeUnit.SECONDS.toNanos(PROGRESS_SECONDS)
+            val total = qmp?.written("disk") ?: return
+            // While paused nothing can happen, and that is no reason to worry anyone.
+            if (total != last || mutable.value != VmState.Running) busy = now
+            last = total
+            installFlow.value = InstallProgress(
+                stage, Installation.percent(stage, writtenBefore + total - writtenAtStage),
+                TimeUnit.NANOSECONDS.toMinutes(now - start).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),
+            )
         }
     }
 
@@ -370,7 +432,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             qemuImg("create", "-q", "-f", "qcow2", "-o", "lazy_refcounts=on", fresh.path, "${config.diskGb}G")
             if (!fresh.renameTo(disk)) throw IOException("rename ${fresh.name}")
             resetFirmwareSettings()
-            settings.update { it.copy(installed = false) }
+            settings.update { it.copy(installed = false, setup = Setup.NONE) }
         } else if (virtualSize(disk) < config.diskGb.toLong() shl 30) {
             qemuImg("resize", "-q", "-f", "qcow2", disk.path, "${config.diskGb}G")
         }
@@ -393,7 +455,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         discardSession()
         diskFile(settings.config.value).delete()
         vars.delete()
-        settings.update { it.copy(installed = false) }
+        settings.update { it.copy(installed = false, setup = Setup.NONE) }
     }
 
     private fun openMedium(medium: Medium): ParcelFileDescriptor? = try {
@@ -408,7 +470,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     private fun answerIso(config: VmConfig): File? {
         if (config.medium?.windows != true) return null
         val writer = IsoWriter("ANDWINDOW")
-        if (config.autoInstall && !config.installed) {
+        if (config.autoInstall && (!config.installed || config.setup != Setup.NONE)) {
             val template = context.assets.open("autounattend.xml").use { it.readBytes().decodeToString() }
             writer.add("autounattend.xml", Unattend.build(template, config).toByteArray())
         }
@@ -457,6 +519,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         private const val FLASH_SIZE = 64L shl 20
         private const val MIN_FREE = 2L shl 30
         private const val KEY_PRESS_SECONDS = 30L
+        private const val DISC_RETRIES = 5
+        private const val PROGRESS_SECONDS = 3L
         private const val POWER_BUTTON_SECONDS = 180L
         private const val FALLBACK_DNS = "1.1.1.1"
 
