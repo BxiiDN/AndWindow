@@ -303,10 +303,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         }
     }
 
-    private fun advance(boot: BootWatcher.Source) {
-        val before = settings.config.value.setup
-        val now = Installation.after(before, boot)
-        if (now == before) return
+    private fun advance(boot: BootWatcher.Source) = enter(Installation.after(settings.config.value.setup, boot))
+
+    private fun enter(now: Setup) {
+        if (now == settings.config.value.setup) return
         movedBefore = 0
         movedAtStage = qmp?.moved() ?: 0
         settings.update { it.copy(setup = now) }
@@ -329,8 +329,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // While paused nothing can happen, and that is no reason to worry anyone.
             if (total != last || mutable.value != VmState.Running) busy = now
             last = total
+            val moved = movedBefore + total - movedAtStage
+            if (Installation.through(stage, moved)) return enter(Setup.NONE)
             installFlow.value = InstallProgress(
-                stage, Installation.percent(stage, movedBefore + total - movedAtStage),
+                stage, Installation.percent(stage, moved),
                 TimeUnit.NANOSECONDS.toMinutes(now - start).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),
             )
         }

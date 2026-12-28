@@ -176,10 +176,23 @@ class MachineTest {
             waitFor("the launcher shows it", 30) { onScreen(R.string.install_prepare) }
             assertTrue("no screen yet", !onScreen(R.string.vm_controls))
             shot("installing")
+            waitFor("login after the first start", 420) { File(app.engine.home, "serial.log").readText().contains("login:") }
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(2000)
             app.engine.reset()
-            waitFor("second start from the disk", 240) { app.settings.config.value.setup == Setup.NONE }
+            waitFor("second start from the disk", 240) { app.settings.config.value.setup == Setup.FINISHING }
+            val serial = File(app.engine.home, "serial.log")
+            waitFor("login after the second start", 420) { serial.readText().split("login:").size > 2 }
+            assertTrue("not called too early", !told(R.string.notification_ready))
+            // Windows' first setup screen shows by how much it reads; let Linux do the same.
+            val keys = DisplaySession(app.engine)
+            try {
+                keys.open()
+                waitFor("keyboard", 30) { keys.framebuffer.value != null }
+                keys.type("root\n"); Thread.sleep(8000)
+                keys.type("dd if=/dev/nvme0n1 of=/dev/null bs=1M count=1200\n")
+                waitFor("through", 180) { app.settings.config.value.setup == Setup.NONE }
+            } finally { keys.close() }
             waitFor("a notification calls the user back", 30) { told(R.string.notification_ready) }
             open()
             waitFor("the machine's screen opens", 30) { onScreen(R.string.vm_controls) }

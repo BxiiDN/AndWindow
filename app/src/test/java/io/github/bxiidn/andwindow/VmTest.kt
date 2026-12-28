@@ -148,18 +148,24 @@ class VmTest {
         assertEquals(listOf(BootWatcher.Source.SHELL), BootWatcher.parse(shell))
     }
 
-    @Test fun installationEndsWithTheSecondStartFromDisk() {
+    @Test fun installationFollowsTheStartsFromDisk() {
         val seen = mutableListOf(Setup.COPYING)
-        for (boot in listOf(BootWatcher.Source.DISC, BootWatcher.Source.SHELL, BootWatcher.Source.DISC, BootWatcher.Source.DISK, BootWatcher.Source.DISK, BootWatcher.Source.DISK)) seen += Installation.after(seen.last(), boot)
-        assertEquals(listOf(Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.PREPARING, Setup.NONE, Setup.NONE), seen)
+        for (boot in listOf(BootWatcher.Source.DISC, BootWatcher.Source.SHELL, BootWatcher.Source.DISC, BootWatcher.Source.DISK, BootWatcher.Source.DISK, BootWatcher.Source.DISK, BootWatcher.Source.DISK)) seen += Installation.after(seen.last(), boot)
+        assertEquals(listOf(Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.PREPARING, Setup.FINISHING, Setup.NONE, Setup.NONE), seen)
+    }
+
+    @Test fun windowsIsOpenedWithItsFirstSetupScreen() {
+        // MiB since the second start from the disk, recorded: still "Installing" at 574, "Just a moment..." by 1216.
+        assertFalse(Installation.through(Setup.FINISHING, 574L shl 20)); assertTrue(Installation.through(Setup.FINISHING, 1216L shl 20))
+        assertFalse("only the last stage ends this way", Installation.through(Setup.PREPARING, 1216L shl 20))
     }
 
     @Test fun progressOnlyGrowsAndNeverPromisesTheNextStage() {
-        val copying = (0..40).map { Installation.percent(Setup.COPYING, it.toLong() shl 30) }
-        val preparing = (0..40).map { Installation.percent(Setup.PREPARING, it.toLong() shl 28) }
-        val all = copying + preparing
+        val stages = listOf(Setup.COPYING to 30_000, Setup.PREPARING to 8000, Setup.FINISHING to 2000).map { (s, mb) -> (0..mb step 50).map { Installation.percent(s, it.toLong() shl 20) } }
+        val all = stages.flatten()
         assertEquals(0, all.first()); assertEquals(all.sorted(), all); assertEquals(99, all.last())
-        assertTrue("a stage ends below where the next begins", copying.last() < preparing.first())
+        assertTrue("a stage ends below where the next begins", stages.zipWithNext().all { (a, b) -> a.last() < b.first() })
+        assertTrue("no big leaps", stages.all { s -> s.zipWithNext().all { (a, b) -> b - a <= 7 } })
     }
 
     @Test fun onlyWindowsThatAnswersItselfInstallsWithoutAScreen() {
