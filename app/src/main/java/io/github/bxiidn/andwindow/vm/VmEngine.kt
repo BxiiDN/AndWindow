@@ -72,12 +72,16 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     @Volatile private var movedBefore = 0L
     @Volatile private var movedAtStage = 0L
     @Volatile private var resuming: Session? = null
+    @Volatile private var continued = false
     @Volatile private var resumeError: String? = null
     @Volatile private var withMedium = false
     /** The disk holds an installation that was cut short; the firmware has yet to show that nothing starts from it. */
     @Volatile private var leftovers = false
     @Volatile private var startOver = false
+    /** Windows has started from its disk: go on in a new process that writes with care. */
+    @Volatile private var relaunch = false
     private var unaskedRuns = 0
+    private var began = 0L
 
     /**
      * There while Windows installs, so it is still there after the app was killed in the middle of it. Holds how often
@@ -126,6 +130,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             home.mkdirs()
             log.writeText("")
             unaskedRuns = if (unasked) retried() + 1 else 0
+            began = System.nanoTime()
             run(session())
             if (startOver) {
                 val disk = diskFile(settings.config.value)
@@ -133,6 +138,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 if (!unproven(disk).exists() || !disk.delete()) throw IOException("delete ${disk.name}")
                 run(null)
             }
+            if (relaunch) run(null)
         } catch (e: Exception) {
             Log.e(TAG, "VM failed", e)
             log.appendText("\n${e.stackTraceToString()}")
@@ -145,8 +151,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         var iso: ParcelFileDescriptor? = null
         var dns: ConnectivityManager.NetworkCallback? = null
         resuming = session
+        continued = session != null
         resumeError = null
         startOver = false
+        relaunch = false
         leftovers = false
         try {
             var config = (session?.config ?: settings.config.value).also { active = it }
@@ -184,7 +192,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // QEMU writes this itself, so it is right even if the app lost touch with the machine.
             if (BootWatcher.Source.DISK in BootWatcher.parse(serial.readText())) started(disk)
             if (mutable.value is VmState.Stopping) startOver = false
-            if (startOver) return
+            if (startOver || relaunch) return
             if (resuming != null && mutable.value !is VmState.Stopping) {
                 // Open windows may hold unsaved work: keep the session and let the user try again or start afresh.
                 throw IOException(context.getString(R.string.error_continue, resumeError ?: describe(code)))
@@ -309,13 +317,14 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         when (event) {
             "STOP" -> mutable.compareAndSet(VmState.Running, VmState.Paused)
             "RESUME" -> mutable.compareAndSet(VmState.Paused, VmState.Running)
-            "SHUTDOWN" -> if (mutable.value.alive && mutable.value != VmState.Saving) mutable.value = VmState.Stopping
+            "SHUTDOWN" -> if (!relaunch && mutable.value.alive && mutable.value != VmState.Saving) mutable.value = VmState.Stopping
         }
     }
 
     private fun followFirmware() {
         var seen = 0
         var retries = 0
+        val cold = !continued
         val clock = InstallClock()
         while (pid != 0) {
             val text = serial.takeIf { it.exists() }?.readText().orEmpty()
@@ -330,11 +339,25 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 when (boot) {
                     // Windows' disc asks for a key press and gives up after five seconds. Linux boot menus stop at any key.
                     BootWatcher.Source.DISC -> if (active?.medium?.windows == true) pressAnyKey()
-                    BootWatcher.Source.DISK -> active?.let { started(diskFile(it)) }
+                    BootWatcher.Source.DISK -> active?.let { config ->
+                        started(diskFile(config))
+                        if (!config.installed) {
+                            // Nothing on the disk could be lost until now, so QEMU ignored every request to save. Windows
+                            // depends on those: if Android killed QEMU now, it would come up damaged. The firmware has
+                            // only just handed over, so this is the moment to change.
+                            advance(boot)
+                            relaunch = true
+                            Native.signal(pid, Native.SIGTERM)
+                            return
+                        }
+                    }
                     // The phone was too busy to press it in time: nobody would notice, so try again.
                     BootWatcher.Source.SHELL -> if (settings.config.value.setup == Setup.COPYING && retries++ < DISC_RETRIES) runCatching { qmp?.execute("system_reset") }
                 }
-                advance(boot)
+                // The first start of a new process is ours, not a restart by Windows.
+                val own = cold && boot == BootWatcher.Source.DISK && BootWatcher.Source.DISK !in starts.take(seen) && settings.config.value.setup == Setup.PREPARING
+                if (!own) advance(boot)
+                seen++
             }
             seen = starts.size
             clock.look()
@@ -365,10 +388,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
 
     /** Turns what the disk does into progress for the launcher. */
     private inner class InstallClock {
-        private val start = System.nanoTime()
-        private var busy = start
+        private var busy = System.nanoTime()
         private var last = -1L
-        private var next = start
+        private var next = busy
 
         fun look() {
             val stage = settings.config.value.setup
@@ -383,7 +405,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             if (Installation.through(stage, moved)) return enter(Setup.NONE)
             installFlow.value = InstallProgress(
                 stage, Installation.percent(stage, moved),
-                TimeUnit.NANOSECONDS.toMinutes(now - start).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),
+                TimeUnit.NANOSECONDS.toMinutes(now - began).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),
             )
         }
     }
@@ -432,6 +454,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** Same as pulling the plug; QEMU still flushes the disk image. */
     fun forceOff() {
         if (pid == 0) return
+        relaunch = false
         mutable.value = VmState.Stopping
         Native.signal(pid, Native.SIGTERM)
     }
@@ -537,6 +560,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         for (driver in listOf("netkvm", "vioinput")) for (name in context.assets.list("drivers/$driver").orEmpty()) {
             writer.add("drivers/$driver/$name", context.assets.open("drivers/$driver/$name").use { it.readBytes() })
         }
+        writer.add("repair.cmd", Unattend.repair(context.assets.open("repair.cmd").use { it.readBytes().decodeToString() }, config).toByteArray())
         writer.add("drivers/license.txt", context.assets.open("drivers/LICENSE.txt").use { it.readBytes() })
         return File(home, ANSWER).also { f -> f.outputStream().buffered().use(writer::write) }
     }

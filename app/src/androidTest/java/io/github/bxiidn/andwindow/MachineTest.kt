@@ -147,8 +147,8 @@ class MachineTest {
         return automation.windows.mapNotNull { it.root }.any { it.packageName == app.packageName && has(it) }
     }
 
-    private fun install(medium: File, copied: Boolean = false, check: () -> Unit) {
-        app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path), installed = copied, setup = if (copied) Setup.COPYING else Setup.NONE) }
+    private fun install(medium: File, check: () -> Unit) {
+        app.settings.update { VmConfig(ramMb = 2048, cpuCores = 2, diskGb = 32, medium = Medium("Not really Windows", path = medium.path)) }
         open()
         instrumentation.runOnMainSync { VmService.start(app) }
         try { check() } finally {
@@ -171,13 +171,19 @@ class MachineTest {
         val notifications = app.getSystemService(android.app.NotificationManager::class.java)
         fun told(text: Int) = notifications.activeNotifications.any { it.notification.extras.getCharSequence("android.title")?.toString() == app.getString(text) }
         File(disk.path + ".unproven").writeText("")
-        install(own, copied = true) {
+        // The offer to lift the battery limits would push the steps off the small screen.
+        instrumentation.uiAutomation.executeShellCommand("dumpsys deviceidle whitelist +${app.packageName}").close()
+        install(own) {
             waitFor("first start from the disk", 240) { app.settings.config.value.setup == Setup.PREPARING }
             assertTrue("a disk that starts is never emptied", !File(disk.path + ".unproven").exists())
+            waitFor("a new process that writes with care", 60) { app.engine.log.readText().contains("cache=writeback") && app.engine.state.value == VmState.Running }
             waitFor("progress", 30) { app.engine.install.value?.stage == Setup.PREPARING }
             waitFor("the launcher shows it", 30) { onScreen(R.string.install_prepare) }
             assertTrue("no screen yet", !onScreen(R.string.vm_controls))
             shot("installing")
+            waitFor("its own start is not taken for a restart", 240) { BootWatcher.parse(File(app.engine.home, "serial.log").readText()).isNotEmpty() }
+            Thread.sleep(3000)
+            assertEquals(Setup.PREPARING, app.settings.config.value.setup)
             waitFor("login after the first start", 420) { File(app.engine.home, "serial.log").readText().contains("login:") }
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(2000)

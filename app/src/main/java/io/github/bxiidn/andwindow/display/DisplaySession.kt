@@ -52,6 +52,11 @@ class DisplaySession(private val engine: VmEngine) : RfbClient.Listener {
         }
     }
 
+    /** Slow enough for a keyboard whose buffer holds sixteen events and a guest that empties it when it has time. */
+    fun typeSlowly(text: String) = thread(name = "typing", isDaemon = true) {
+        for (c in text) { if (closed) return@thread; type(c.toString()); Thread.sleep(150) }
+    }
+
     override fun onResize(framebuffer: Framebuffer) { frames.value = framebuffer }
     override fun onFrame() = onDirty()
 

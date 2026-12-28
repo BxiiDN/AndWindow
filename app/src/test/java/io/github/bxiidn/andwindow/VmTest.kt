@@ -68,6 +68,18 @@ class VmTest {
 
     private val template = File("src/main/assets/autounattend.xml").readText()
 
+    @Test fun repairScriptIsComplete() {
+        for (tune in listOf(true, false)) {
+            val cmd = Unattend.repair(File("src/main/assets/repair.cmd").readText(), VmConfig(userName = "Ayu Ñ", tuneWindows = tune))
+            assertFalse(cmd.contains("{{")); assertTrue(cmd.contains("net user \"Ayu Ñ\" /add"))
+            assertEquals("Windows wants both characters at every line's end", cmd.count { it == '\n' }, Regex("\r\n").findAll(cmd).count())
+            assertEquals(tune, cmd.contains("bcdedit"))
+            // An interruption before this point must leave the setup able to go on.
+            assertTrue(cmd.indexOf("OOBEInProgress") > cmd.indexOf("pnputil"))
+        }
+        assertTrue("every character is on the keyboard", Unattend.REPAIR.all { io.github.bxiidn.andwindow.display.Keys.forChar(it) != null })
+    }
+
     @Test fun answerFileIsValidXml() {
         for (tune in listOf(true, false)) {
             val xml = Unattend.build(template, VmConfig(medium = Medium("x", language = "ja-JP"), userName = "Ayu Ñ", tuneWindows = tune))

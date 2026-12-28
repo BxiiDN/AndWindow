@@ -54,6 +54,7 @@ import io.github.bxiidn.andwindow.vm.DeviceCheck
 import io.github.bxiidn.andwindow.vm.DeviceFacts
 import io.github.bxiidn.andwindow.vm.Medium
 import io.github.bxiidn.andwindow.vm.Setup
+import io.github.bxiidn.andwindow.vm.Unattend
 import io.github.bxiidn.andwindow.vm.VmEngine
 import io.github.bxiidn.andwindow.vm.VmService
 import io.github.bxiidn.andwindow.vm.VmState
@@ -242,6 +243,7 @@ class MainActivity : ComponentActivity() {
             keyboard = { view?.toggleKeyboard() }, chord = { session.chord(*it) },
             touch = { touch = it; view?.mode = it; app.settings.update { c -> c.copy(touchMode = it) } }, fit = { view?.resetZoom() },
             pause = app.engine::pause, resume = app.engine::resume, powerButton = app.engine::powerButton, restart = app.engine::reset, force = app.engine::forceOff, save = app.engine::saveAndClose, leave = leave,
+            repair = { session.typeSlowly(Unattend.REPAIR); Unit }.takeIf { config.installed && config.medium?.windows == true },
         )) { modifier ->
             AndroidView({ VmView(it, config, session, app.engine::touch).also { v -> view = v } }, modifier, update = { it.setFramebuffer(framebuffer) })
         }

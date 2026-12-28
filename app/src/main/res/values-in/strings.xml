@@ -202,5 +202,9 @@
     <string name="install_battery_allow">Izinkan berjalan</string>
     <string name="notification_cut">Pemasangan terputus</string>
     <string name="notification_cut_text">Ketuk untuk melanjutkan.</string>
+    <string name="repair">Pengaturan Windows berulang terus?</string>
+    <string name="repair_about">Untuk Windows baru yang terus menampilkan “Why did my PC restart?”. Buka jendela perintah dulu. Setelah muncul, ketuk jendelanya sekali, lalu jalankan perbaikan. Windows akan restart dan membuka desktop; berkas Anda tetap ada.</string>
+    <string name="repair_window">1. Buka jendela perintah</string>
+    <string name="repair_run">2. Jalankan perbaikan</string>
     <string name="install_done">Windows sudah terpasang. Pengaturan terakhir dilanjutkan di sini.</string>
 </resources>

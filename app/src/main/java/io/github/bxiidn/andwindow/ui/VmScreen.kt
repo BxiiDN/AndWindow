@@ -65,6 +65,8 @@ class VmActions(
     val force: () -> Unit = {},
     val save: () -> Unit = {},
     val leave: () -> Unit = {},
+    /** Types the command that ends a first-time setup which keeps restarting; null where there is none. */
+    val repair: (() -> Unit)? = null,
 )
 
 /** [display] is the guest screen itself; everything here floats above it. */
@@ -132,6 +134,14 @@ private fun ControlSheet(state: VmState, touch: TouchMode, on: VmActions, close:
             Tool(Icons.Rounded.PowerSettingsNew, stringResource(R.string.shut_down), Modifier.weight(1f), onClick = on.powerButton)
             Tool(Icons.Rounded.RestartAlt, stringResource(R.string.vm_restart), Modifier.weight(1f), onClick = on.restart)
             Tool(Icons.Rounded.Close, stringResource(R.string.vm_force), Modifier.weight(1f)) { confirmForce = true }
+        }
+        on.repair?.let { repair ->
+            var asked by remember { mutableStateOf(false) }
+            if (asked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.repair_about), style = MaterialTheme.typography.bodyMedium, color = Room.Cream)
+                QuietButton(stringResource(R.string.repair_window), Modifier.fillMaxWidth()) { on.chord(intArrayOf(Keys.SHIFT, Keys.F1 + 9)) }
+                QuietButton(stringResource(R.string.repair_run), Modifier.fillMaxWidth()) { close(); repair() }
+            } else QuietButton(stringResource(R.string.repair), Modifier.fillMaxWidth()) { asked = true }
         }
         Cta(stringResource(R.string.action_save), Modifier.fillMaxWidth(), Icons.Rounded.Save) { close(); on.save() }
         QuietButton(stringResource(R.string.vm_leave), Modifier.fillMaxWidth(), Icons.AutoMirrored.Rounded.ExitToApp, onClick = on.leave)

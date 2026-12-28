@@ -203,5 +203,9 @@
     <string name="install_battery_allow">Allow it to run</string>
     <string name="notification_cut">The installation was interrupted</string>
     <string name="notification_cut_text">Tap to go on.</string>
+    <string name="repair">Setup keeps restarting?</string>
+    <string name="repair_about">For a new Windows that keeps asking “Why did my PC restart?”. Open the command window first. When it is there, tap it once and run the repair. Windows restarts and opens the desktop; your files stay.</string>
+    <string name="repair_window">1. Open the command window</string>
+    <string name="repair_run">2. Run the repair</string>
     <string name="install_done">Windows is installed. The last part of the setup goes on here.</string>
 </resources>

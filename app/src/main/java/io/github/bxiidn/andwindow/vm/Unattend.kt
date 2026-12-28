@@ -55,6 +55,18 @@ object Unattend {
             .replace("{{LOGON}}", logon)
     }
 
+    /** The way out when Windows' first-time setup keeps restarting: does what the rest of the answer file would have done. */
+    fun repair(template: String, config: VmConfig): String {
+        val c = config.sanitized()
+        return template
+            .replace("{{USER}}", c.userName)
+            .replace("{{LOGON}}", (listOf(SCREEN) + if (c.tuneWindows) LOGON else emptyList()).joinToString("\n"))
+            .replace("\r\n", "\n").replace("\n", "\r\n")
+    }
+
+    /** Typed into the black window that Shift+F10 opens; the disc's letter depends on what else is attached. */
+    const val REPAIR = "for %a in (d e f g h) do %a:\\repair\n"
+
     private fun xml(s: String) =
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
