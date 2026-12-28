@@ -24,6 +24,10 @@ object Unattend {
         "bcdedit /set {default} bootstatuspolicy IgnoreAllFailures",
     )
 
+    // Windows keeps the size it first saw and puts black bars around it when the display setting changes later.
+    private const val SCREEN =
+        """schtasks /create /f /tn AndWindowScreen /ru SYSTEM /sc onlogon /tr "reg delete HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration /f""""
+
     // A saved session wakes up with an old clock: let Windows look at the time often and accept any jump.
     private val CLOCK = listOf(
         reg("""SYSTEM\CurrentControlSet\Services\W32Time""", "Start", 2),
@@ -39,7 +43,7 @@ object Unattend {
         val tuning = (CLOCK + if (c.tuneWindows) TUNING else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <RunSynchronousCommand wcm:action="add"><Order>${i + 3}</Order><Path>${xml(cmd)}</Path></RunSynchronousCommand>"""
         }
-        val logon = (if (c.tuneWindows) LOGON else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
+        val logon = (listOf(SCREEN) + if (c.tuneWindows) LOGON else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <SynchronousCommand wcm:action="add"><Order>${i + 6}</Order><CommandLine>cmd /c ${xml(cmd)}</CommandLine></SynchronousCommand>"""
         }
         return template

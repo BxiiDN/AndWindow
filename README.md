@@ -9,18 +9,20 @@ WinAdroid runs Windows 11 ARM in a window on an Android phone. Nothing is flashe
 [**Download WinAdroid.apk**](https://github.com/BxiiDN/AndWindow/releases/latest)
 
 > [!IMPORTANT]
-> **It is slow.** Phones do not let apps use the processor's virtualisation, so every Windows instruction is translated in software. Installing takes hours, and the desktop is for looking around, light tools and curiosity, not for games or daily work. Version 0.1.0 has not been tried on a physical phone yet, and Windows Setup has not been watched all the way to the desktop; [docs/AUDIT.md](docs/AUDIT.md) lists exactly what was tested.
+> **It is slow.** Phones do not let apps use the processor's virtualisation, so every Windows instruction is translated in software. Installing takes hours, and the desktop is for looking around, light tools and curiosity, not for games or daily work. Version 0.1.0 **has not been tried on a physical phone yet**. On a PC, the app's virtual machine runs Windows 11 with working touch and network; [docs/AUDIT.md](docs/AUDIT.md) lists exactly what was tested.
 
 ## What it does
 
 - **Catalog.** Windows 11 25H2 for ARM64 in 22 languages, straight from Microsoft's servers. Downloads pause, resume and survive a lost connection. The newest release comes through Microsoft's own page, opened inside the app. You can also use an ISO you already have; it is read where it is, not copied.
 - **Phone check.** Looks at your chip, fast cores, memory, storage, GPU and virtualisation, says plainly how well Windows will run, and sets the best values in one tap.
-- **Continue instead of booting.** *Save and close* writes the running session to storage. The next start brings back Windows with every window where you left it, without booting. It needs as much free storage as the machine has RAM.
+- **Continue instead of booting.** *Save and close* writes the running session to storage. The next start brings back Windows with every window where you left it, without booting. On a PC that took 1 second instead of almost 4 minutes; expect both to be slower on a phone. It needs as much free storage as the machine has RAM.
 - **Hands-off installation.** An answer file partitions the virtual disk, skips the TPM and Secure Boot checks a virtual machine cannot pass, creates a local account, installs the network and touch drivers and switches off background work that slows start-up.
 - **Memory, cores, storage, display.** RAM from 2 GB up to three quarters of the phone's, 1 to 16 cores, a disk of 32 GB to 1 TB on internal storage or an SD card, any resolution from 640×480 to 3840×2400.
 - **Three touch modes.** Direct (tap where you want to click), trackpad (move a pointer), and multi-touch (Windows sees a real touchscreen).
 - **Keyboard and keys.** The phone's keyboard, hardware keyboards and mice, plus Start, Alt+Tab, Ctrl+Alt+Del and friends.
 - **Sound, internet, pause, and a machine that keeps running** while you use other apps.
+
+<p align="center"><img src="docs/images/windows.webp" alt="The Windows 11 desktop with the Start menu open" width="780"><br><sub>Windows 11 ARM on the app's virtual machine, on a PC. The Start menu was opened by touch.</sub></p>
 
 ## What "GPU acceleration" means here
 

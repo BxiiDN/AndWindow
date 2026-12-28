@@ -160,7 +160,9 @@ class VmTest {
         assertEquals("boom: no", assertThrows(java.io.IOException::class.java) { qmp.execute("boom") }.message)
         assertTrue(got.poll(1, TimeUnit.SECONDS)!!.contains("qmp_capabilities"))
         assertEquals("""{"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"ctrl"},{"type":"qcode","data":"alt"}]}}""", got.poll(1, TimeUnit.SECONDS))
-        assertTrue(got.poll(1, TimeUnit.SECONDS)!!.contains(""""type":"begin","slot":0,"tracking-id":0"""))
+        val touch = got.poll(1, TimeUnit.SECONDS)!!
+        assertTrue(touch.contains(""""type":"begin","slot":0,"tracking-id":0"""))
+        assertFalse("a button event would reach the tablet", touch.contains(""""btn"""))
         assertEquals("STOP", events.poll(1, TimeUnit.SECONDS))
     }
 }

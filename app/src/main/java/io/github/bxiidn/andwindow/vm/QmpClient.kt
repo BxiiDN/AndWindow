@@ -72,7 +72,10 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         putJsonArray("keys") { for (k in qcodes) addJsonObject { put("type", "qcode"); put("data", k) } }
     }
 
-    /** One frame of the virtio touchscreen, in the order QEMU's own displays send it. */
+    /**
+     * One frame of the virtio touchscreen, in the order QEMU's own displays send it, except for their
+     * button events: those would reach the tablet, not the touchscreen (qemu-0003-windows-multitouch.patch).
+     */
     fun touch(contacts: List<Contact>) = execute("input-send-event") {
         putJsonArray("events") {
             fun mtt(c: Contact, kind: String, axis: String = "x", value: Int = 0) = addJsonObject {
@@ -82,18 +85,12 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
                     put("axis", axis); put("value", value)
                 }
             }
-            fun button(down: Boolean) = addJsonObject {
-                put("type", "btn")
-                putJsonObject("data") { put("down", down); put("button", "touch") }
-            }
             for (c in contacts) {
                 if (c.phase == Phase.END) { mtt(c, "end"); continue }
                 mtt(c, if (c.phase == Phase.BEGIN) "begin" else "update")
-                button(true)
                 mtt(c, "data", "x", c.x)
                 mtt(c, "data", "y", c.y)
             }
-            if (contacts.all { it.phase == Phase.END }) button(false)
         }
     }
 

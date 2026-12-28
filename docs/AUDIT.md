@@ -28,10 +28,12 @@ The Windows installation turns off the TPM, Secure Boot, CPU, RAM and disk check
 - Saved sessions, reviewed before release: a session that Android interrupted while loading was thrown away without asking; it is now kept until the user decides. Deleting and writing sessions is synced to storage, so a flat battery cannot pair old memory with a newer disk. A session file that was cut short crashes QEMU 11.1.4, so the app checks its size first.
 - Boot settings were applied during Setup, where a failing command can end the installation. They now run at the first sign-in.
 - The app presses a key for Windows' "Press any key to boot from CD". It did so for Linux discs too, where any key stops the boot menu's countdown, so Linux never started. Found by the test on the Android emulator.
+- Multi-touch did not work in Windows at all: the driver refused QEMU's touchscreen because it lacks two axes that real ones have. Once accepted, it would also have swallowed ordinary mouse clicks. Both are fixed in `native/patches/qemu-0003-windows-multitouch.patch`. Found by running Windows.
+- After a change of the display size, Windows kept the old size with black bars around it. A small task in Windows now forgets the old size at each sign-in.
 
 ## What was tested
 
-Every row was run on the code of this release. CI repeats the ones marked CI on every push.
+Unless a row says otherwise, it was run on the code of this release. CI repeats the ones marked CI on every push.
 
 | Test | Where | Result |
 |---|---|---|
@@ -40,14 +42,17 @@ Every row was run on the code of this release. CI repeats the ones marked CI on 
 | Linux boots from a disc in the app, takes typing, is saved, continues in a new process and still takes typing | Android 15 emulator, x86_64, CI | Passed. Continuing took 0.25 s and 0.50 s in two runs, with 2 GB of guest memory. Earlier runs failed at random because the test mistook the blinking cursor for a change; that is fixed. |
 | The shrunk release build opens without crashing | Android 15 emulator, x86_64, CI | Passed. It is signed with a throwaway key and built for x86_64, so it is not the same file as the published APK. |
 | The ARM64 emulator that phones get boots the firmware and Linux to a login | ARM server with Android's linker, CI | Passed |
+| Windows 11 ARM 25H2 installs from the disc to the desktop without a single question, and carries on after the machine was killed halfway | PC, standard QEMU 8.2, an earlier version of the answer file | Passed, in a little over two hours. The start-up settings and the display-size task added since then were typed into that Windows by hand and accepted; a full installation has not been repeated with them. |
+| That Windows runs on this release's QEMU with the app's own command line (4 GB, 4 cores, 1560×720) | PC, x86_64 build with Android's linker | Passed: screen, keyboard, mouse, network (Edge loaded a page), one-finger tap, two-finger pinch, the power button, which shut Windows down in 34 to 50 s, and a changed display size |
+| Starting Windows: full start against continuing a saved session | The same PC | 215 to 229 s to the taskbar in five full starts; **0.7 and 1.0 s** to continue, with touch still working. Saving took about 2 s and up to 4.2 GB. A phone will be slower at both. |
 | A damaged saved session is refused, not continued | PC | Passed |
 | The published APK: signature, 16 KB page alignment, label, permissions, ARM64 only | PC | Passed |
 
 ## What was not tested
 
 - **A physical phone.** Nothing here has run on one. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown.
-- **Windows 11 up to the desktop.** On a PC with a standard QEMU 8.2 and an earlier version of the answer file, Setup started by itself, passed the hardware checks, partitioned the disk, copied Windows, restarted from the virtual disk and was still installing after almost two hours. The desktop, the drivers inside Windows, multi-touch in Windows, the first sign-in commands, and saving a session with Windows in it have not been seen working.
-- **The Windows start-up tuning.** Its effect was not measured.
+- **Windows inside the app itself.** Windows ran on the app's QEMU and command line on a PC, not through the app's screen on Android. Sound in Windows was not listened to; Windows only reported its audio device as working.
+- **The Windows start-up tuning.** The settings are in place, but nobody measured how much they save.
 - **Hardware virtualisation (KVM).** The code path exists, but no device with it was available.
 - **The phone check's verdicts** come from rules tested with made-up phones, not from measurements on real ones.
 - The 21 catalog images other than English were not downloaded in full.
