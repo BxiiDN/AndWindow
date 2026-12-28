@@ -89,7 +89,7 @@ class HostMachineTest {
             if (iso != null) {
                 waitFor("boot from the disc", seconds) { BootWatcher.Source.DISC in BootWatcher.parse(File(home, "serial.log").readText()) }
                 var last = -1; var still = 0
-                waitFor("login prompt", seconds) { Thread.sleep(1000); val n = lit(); still = if (n == last && n in 400..200_000 && File(home, "serial.log").readText().contains("login:")) still + 1 else 0; last = n; still >= 5 }
+                waitFor("login prompt", seconds) { Thread.sleep(1000); val n = lit(); still = if (kotlin.math.abs(n - last) < 130 /* the cursor blinks */ && n in 400..200_000 && File(home, "serial.log").readText().contains("login:")) still + 1 else 0; last = n; still >= 5 }
                 shot("login")
                 fun type(text: String) = text.forEach { c ->
                     val (code, shift) = Keys.forChar(c)!!
@@ -98,7 +98,7 @@ class HostMachineTest {
                 type("root\n"); Thread.sleep(6000)
                 type("uname -m; nproc; ls /dev/nvme*; ip link | grep eth; echo 'A_b|C~{}'\n"); Thread.sleep(6000)
                 shot("shell")
-                assertNotEquals(last, lit())
+                assertTrue("typing changes the picture", lit() > last + 130)
             }
             // Save, end QEMU, start another one and continue: the shell must still be there.
             qmp.execute("stop")
@@ -143,7 +143,7 @@ class HostMachineTest {
             waitFor("the same picture", 60) { fb?.width == 1360 && lit().let { it > before * 9 / 10 && it < before * 11 / 10 + 200 } }
             if (iso != null) {
                 for (c in "echo still here\n") { val (code, _) = Keys.forChar(c)!!; rfb2.key(code, true); rfb2.key(code, false) }
-                waitFor("the guest still listens", 60) { lit() > before + 100 }
+                waitFor("the guest still listens", 60) { lit() > before + 130 }
             }
             shot("continued")
             process.destroy()

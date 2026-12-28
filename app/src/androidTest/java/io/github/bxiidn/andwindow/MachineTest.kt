@@ -34,6 +34,7 @@ class MachineTest {
         while (!check()) {
             if (System.nanoTime() > end) {
                 shot("timeout")
+                guest?.framebuffer?.value?.let { guestShot(it, "guest-timeout") }
                 File(app.engine.home, "serial.log").takeIf { it.exists() }?.copyTo(File(out, "serial.txt"), overwrite = true)
                 throw AssertionError("$what: ${app.engine.state.value}\n${app.engine.log.takeIf { it.exists() }?.readText()}")
             }
@@ -50,6 +51,16 @@ class MachineTest {
         instrumentation.uiAutomation.takeScreenshot()?.let { b -> File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
+    @Volatile private var guest: DisplaySession? = null
+
+    /** What the guest shows, whatever the app has on screen. */
+    private fun guestShot(fb: Framebuffer, name: String) {
+        fun c(i: Int) = fb.pixels.get(i).toInt() and 0xff
+        val colors = IntArray(fb.width * fb.height) { (0xff shl 24) or (c(it * 4) shl 16) or (c(it * 4 + 1) shl 8) or c(it * 4 + 2) }
+        val picture = Bitmap.createBitmap(colors, fb.width, fb.height, Bitmap.Config.ARGB_8888)
+        File(out, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun lit(fb: Framebuffer): Int { var n = 0; for (i in 0 until fb.width * fb.height) if (fb.pixels.get(i * 4).toInt() != 0 || fb.pixels.get(i * 4 + 1).toInt() != 0) n++; return n }
 
     private fun boot(config: VmConfig, check: (DisplaySession) -> Unit) {
@@ -57,7 +68,7 @@ class MachineTest {
         open()
         instrumentation.runOnMainSync { VmService.start(app) }
         waitFor("start", 60) { app.engine.state.value == VmState.Running }
-        val session = DisplaySession(app.engine)
+        val session = DisplaySession(app.engine).also { guest = it }
         try {
             session.open()
             waitFor("picture of the configured size", 90) { session.framebuffer.value?.let { it.width == config.width && it.height == config.height } == true }
@@ -92,14 +103,14 @@ class MachineTest {
             waitFor("login on the screen", 120) {
                 Thread.sleep(2000)
                 val now = lit(session.framebuffer.value!!)
-                still = if (now == last && now in 400..200_000) still + 1 else 0
+                still = if (kotlin.math.abs(now - last) < CURSOR && now in 400..200_000) still + 1 else 0
                 last = now; still >= 4
             }
-            shot("linux-login")
+            guestShot(session.framebuffer.value!!, "linux-login")
             session.type("root\n"); Thread.sleep(8000)
             session.type("uname -a; nproc; free -m\n"); Thread.sleep(6000)
-            assertTrue("typing changes the picture", lit(session.framebuffer.value!!) != last)
-            shot("linux-shell")
+            assertTrue("typing changes the picture", lit(session.framebuffer.value!!) > last + CURSOR)
+            guestShot(session.framebuffer.value!!, "linux-shell")
             // Save the session, let the process end, and continue it in a new one.
             val before = lit(session.framebuffer.value!!)
             app.engine.saveAndClose()
@@ -112,9 +123,14 @@ class MachineTest {
             assertTrue("the saved session is used once", !app.engine.saved.value)
             waitFor("the same screen", 60) { lit(session.framebuffer.value!!) in before * 9 / 10..before * 11 / 10 + 400 }
             session.type("echo still here\n"); Thread.sleep(5000)
-            assertTrue("the guest still listens", lit(session.framebuffer.value!!) > before)
-            shot("linux-continued")
+            assertTrue("the guest still listens", lit(session.framebuffer.value!!) > before + CURSOR)
+            guestShot(session.framebuffer.value!!, "linux-continued")
         }
+    }
+
+    private companion object {
+        /** More pixels than a blinking text cursor turns on and off. */
+        const val CURSOR = 130
     }
 
     @Test fun theCheckReadsThisDevice() {
