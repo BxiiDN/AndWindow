@@ -30,6 +30,7 @@ android {
             storePassword = System.getenv("ANDWINDOW_KEYSTORE_PASSWORD")
             keyAlias = System.getenv("ANDWINDOW_KEY_ALIAS") ?: "andwindow"
             keyPassword = System.getenv("ANDWINDOW_KEYSTORE_PASSWORD")
+            enableV3Signing = true
         }
     }
     buildTypes {

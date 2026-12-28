@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(route != Route.HOME) { route = if (route == Route.WEB) Route.CATALOG else if (route == Route.LOG) Route.SETTINGS else Route.HOME }
         when (route) {
             Route.HOME -> HomeScreen(
-                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm),
+                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, moving = !vm.alive),
                 HomeActions(
                     primary = {
                         when {

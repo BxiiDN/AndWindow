@@ -90,7 +90,7 @@ layout(location = 1) in vec2 coord;
 out vec2 uv;
 void main() { gl_Position = vec4(position, 0.0, 1.0); uv = coord; }"""
         const val FRAGMENT = """#version 300 es
-precision mediump float;
+precision highp float; // mediump cannot address every column of a screen wider than 1024
 in vec2 uv;
 uniform sampler2D screen;
 out vec4 color;

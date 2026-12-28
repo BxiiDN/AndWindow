@@ -82,6 +82,7 @@ if ! done_ qemu; then
     --prefix=/qemu --target-list=aarch64-softmmu --without-default-features \
     --enable-tcg $KVM --enable-pie --enable-pixman --enable-vnc --enable-slirp --enable-zstd --enable-fdt=system \
     --enable-tools --with-coroutine=sigaltstack --disable-werror --disable-debug-info \
+    --enable-lto --disable-qom-cast-debug \
     --extra-cflags="-I$P/include -O3" --extra-ldflags="-L$P/lib"
   ninja -C build -j"$JOBS" qemu-system-aarch64 qemu-img
   mark qemu

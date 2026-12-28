@@ -32,7 +32,11 @@ class MachineTest {
     private fun waitFor(what: String, seconds: Int, check: () -> Boolean) {
         val end = System.nanoTime() + seconds * 1_000_000_000L
         while (!check()) {
-            if (System.nanoTime() > end) throw AssertionError("$what: ${app.engine.state.value}\n${app.engine.log.takeIf { it.exists() }?.readText()}")
+            if (System.nanoTime() > end) {
+                shot("timeout")
+                File(app.engine.home, "serial.log").takeIf { it.exists() }?.copyTo(File(out, "serial.txt"), overwrite = true)
+                throw AssertionError("$what: ${app.engine.state.value}\n${app.engine.log.takeIf { it.exists() }?.readText()}")
+            }
             Thread.sleep(250)
         }
     }

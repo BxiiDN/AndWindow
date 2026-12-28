@@ -11,3 +11,6 @@ local.properties
 /app/src/main/jniLibs/
 /app/src/main/assets/firmware/
 /release/
+/shots/
+/device-test.log
+/test.iso

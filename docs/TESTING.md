@@ -6,7 +6,7 @@
 | Every screen as a picture, in `app/build/screenshots` | same | nothing |
 | Static analysis | `./gradlew :app:lintDebug` | nothing |
 | The app's command line and clients against the real QEMU, on a PC | below | built QEMU and firmware |
-| QEMU inside the app sandbox on Android | `./gradlew :app:connectedDebugAndroidTest -PtestAbi=x86_64` | emulator or phone |
+| QEMU inside the app sandbox on Android | `tools/device-test.sh [linux.iso]` | emulator or phone |
 
 ## The Android QEMU on a PC
 
@@ -20,5 +20,3 @@ export ANDWINDOW_TEST_ISO=/path/to/alpine-virt-3.25.1-aarch64.iso     # optional
 ```
 
 Screens land in `app/build/machine`.
-
-For the Linux half of the on-device test, push the ISO first: `adb push alpine.iso /data/local/tmp/test.iso`.

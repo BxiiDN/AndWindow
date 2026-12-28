@@ -102,6 +102,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - uses: actions/download-artifact@v4
+        with: { name: native-arm64-v8a, path: app/src/main/jniLibs/arm64-v8a }
+      - uses: actions/download-artifact@v4
         with: { name: native-x86_64, path: app/src/main/jniLibs/x86_64 }
       - uses: actions/download-artifact@v4
         with: { name: firmware, path: app/src/main/assets/firmware }
@@ -116,18 +118,16 @@ jobs:
           api-level: 35
           arch: x86_64
           ram-size: 5120M
+          cores: 4
           disk-size: 12G
           disable-animations: true
           script: |
-            adb push test.iso /data/local/tmp/test.iso
-            adb shell chmod 644 /data/local/tmp/test.iso
-            ./gradlew :app:connectedDebugAndroidTest -PtestAbi=x86_64
-            adb pull /sdcard/Android/data/io.github.bxiidn.andwindow/files/shots shots || true
+            tools/device-test.sh test.iso
+            tools/release-smoke.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: device
           path: |
             shots
-            app/build/reports/androidTests
-            app/build/outputs/androidTest-results
+            device-test.log

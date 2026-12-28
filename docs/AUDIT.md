@@ -1,0 +1,26 @@
+# Audit of version 0.1.0
+
+A self-audit, done by the author (Claude, an AI, at the repository owner's request) before the first release. It is not an independent third-party review.
+
+## Security
+
+| Question | Finding |
+|---|---|
+| Does the machine open network ports? | No. The screen and control channels are Unix sockets in the app's private directory. A unit test fails if a TCP listener or port forward appears on the command line. |
+| Can a guest reach the phone's own network? | Yes. Windows shares the phone's connection through NAT, so it can reach the local network like any app with internet permission. Nothing outside can connect in. The Internet switch removes the network card. |
+| Can a hostile ISO or guest escape? | It would need a hole in QEMU. QEMU is built without default features to keep that surface small, runs as a separate process, and stays inside Android's app sandbox, with no storage or contacts permission. |
+| Are downloads authentic? | Everything is HTTPS. The catalog lists only `microsoft.com` for Windows, and the embedded browser refuses every other host. The English 25H2 image and Alpine are also checked against a SHA-256; the other 21 languages are checked by size only, because we have not hashed them. |
+| Can file names or paths inject options? | Commas are escaped for QEMU, names from URLs are reduced to safe characters, and user text is XML-escaped in the answer file. Tested. |
+| Which permissions? | Internet, network state, foreground services, wake lock, notifications. No root, storage, location or accounts. |
+| What leaves the phone? | Only the downloads the user starts, and whatever the guest does. There is no analytics or crash reporting. |
+| Are the shipped binaries traceable? | Every source is pinned by SHA-256 and compiled by the scripts in `native/`, which CI runs from scratch. The virtio drivers are the signed upstream files. |
+
+The Windows installation turns off the TPM, Secure Boot, CPU, RAM and disk checks, creates an administrator **without a password** that signs in by itself, and prevents automatic BitLocker. That suits a machine that only the phone's owner can reach. Set a password in Windows if you share the phone.
+
+## Defects found and fixed during the audit
+
+- "Shut down" pressed twice during Windows Setup, which ignores the power button, cut the power without asking and could have ruined hours of installation. It now asks, and the status recovers by itself.
+- Windows could answer the power button by going to sleep. The answer file now sets it to shut down.
+- The OpenGL shader used medium precision, which cannot address every column of a screen wider than 1024 pixels on phone GPUs.
+- Linux images showed a black screen because they ignore the firmware framebuffer. They now get a virtio display.
+- Controls disconnected for good if QEMU did not answer within 10 seconds. The limit is now 60.

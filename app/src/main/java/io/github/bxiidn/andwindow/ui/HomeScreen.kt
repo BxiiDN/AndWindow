@@ -65,7 +65,7 @@ data class HomeState(
     val maxRamMb: Int = 12288,
     val deviceCores: Int = 8,
     val kvm: Boolean = false,
-    /** Off for screenshots, where an endless animation would never settle. */
+    /** Off for screenshots, and while the VM runs: drawing would take processor time from Windows. */
     val moving: Boolean = true,
 ) {
     val guest get() = config.medium?.takeIf { !it.windows }?.name ?: "Windows"
