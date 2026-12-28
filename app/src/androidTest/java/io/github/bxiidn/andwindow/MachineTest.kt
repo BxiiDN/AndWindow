@@ -158,6 +158,18 @@ class MachineTest {
         }
     }
 
+    private fun typed(vararg lines: String) {
+        val keys = DisplaySession(app.engine)
+        try {
+            keys.open()
+            waitFor("keyboard", 30) { keys.framebuffer.value != null }
+            for (line in lines) { keys.type(line); Thread.sleep(8000) }
+        } finally { keys.close() }
+    }
+
+    private fun machine(): Int = File("/proc").listFiles().orEmpty().mapNotNull { it.name.toIntOrNull() }
+        .firstOrNull { p -> runCatching { File("/proc/$p/cmdline").readText().substringBefore('\u0000').endsWith("libqemu-system.so") }.getOrDefault(false) } ?: 0
+
     /** Linux on the virtual disk stands in for a Windows that has just been copied there. */
     @Test fun installationStaysInTheLauncherAndEndsInWindows() {
         val iso = File("/data/local/tmp/test.iso")
@@ -185,6 +197,14 @@ class MachineTest {
             Thread.sleep(3000)
             assertEquals(Setup.PREPARING, app.settings.config.value.setup)
             waitFor("login after the first start", 420) { File(app.engine.home, "serial.log").readText().contains("login:") }
+            // Android kills the machine and leaves the disk in ruins: it goes on from the copy that was set aside.
+            typed("root\n", "dd if=/dev/zero of=/dev/nvme0n1 bs=1M count=600; sync\n")
+            Thread.sleep(15_000)
+            val before = machine()
+            android.os.Process.sendSignal(before, 9)
+            waitFor("a new machine", 90) { machine().let { it > 0 && it != before } }
+            waitFor("login from the copy", 420) { File(app.engine.home, "serial.log").readText().contains("login:") }
+            assertEquals(Setup.PREPARING, app.settings.config.value.setup)
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(2000)
             app.engine.reset()
@@ -193,14 +213,10 @@ class MachineTest {
             waitFor("login after the second start", 420) { serial.readText().split("login:").size > 2 }
             assertTrue("not called too early", !told(R.string.notification_ready))
             // Windows' first setup screen shows by how much it reads; let Linux do the same.
-            val keys = DisplaySession(app.engine)
-            try {
-                keys.open()
-                waitFor("keyboard", 30) { keys.framebuffer.value != null }
-                keys.type("root\n"); Thread.sleep(8000)
-                keys.type("dd if=/dev/nvme0n1 of=/dev/null bs=1M count=1200\n")
-                waitFor("through", 180) { app.settings.config.value.setup == Setup.NONE }
-            } finally { keys.close() }
+            assertTrue("the copy is still set aside", File(app.engine.home, "vars.copied").exists())
+            typed("root\n", "dd if=/dev/nvme0n1 of=/dev/null bs=1M count=1200\n")
+            waitFor("through", 180) { app.settings.config.value.setup == Setup.NONE }
+            waitFor("the copy is given up", 60) { !File(app.engine.home, "vars.copied").exists() }
             waitFor("a notification calls the user back", 30) { told(R.string.notification_ready) }
             open()
             waitFor("the machine's screen opens", 30) { onScreen(R.string.vm_controls) }

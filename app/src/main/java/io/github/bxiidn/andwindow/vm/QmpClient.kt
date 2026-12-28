@@ -74,6 +74,9 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
     fun moved(): Long = execute("query-blockstats")["return"]!!.jsonArray
         .mapNotNull { it.jsonObject["stats"]?.jsonObject }.sumOf { it["rd_bytes"]!!.jsonPrimitive.long + it["wr_bytes"]!!.jsonPrimitive.long }
 
+    /** Drops an internal snapshot of a running machine's disk. Long, because losing touch with the machine would be worse. */
+    fun forgetSnapshot(drive: String, name: String) = execute("blockdev-snapshot-delete-internal-sync", 900) { put("device", drive); put("name", name) }
+
     fun sendKey(vararg qcodes: String) = execute("send-key") {
         putJsonArray("keys") { for (k in qcodes) addJsonObject { put("type", "qcode"); put("data", k) } }
     }

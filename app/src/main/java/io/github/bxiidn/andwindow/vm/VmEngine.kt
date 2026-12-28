@@ -78,9 +78,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** The disk holds an installation that was cut short; the firmware has yet to show that nothing starts from it. */
     @Volatile private var leftovers = false
     @Volatile private var startOver = false
-    /** Windows has started from its disk: go on in a new process that writes with care. */
+    /** Go on in a new process: Windows has started from its disk and now needs one that writes with care, or Android killed the last one. */
     @Volatile private var relaunch = false
-    private var unaskedRuns = 0
+    @Volatile private var setAside = false
+    @Volatile private var unaskedRuns = 0
     private var began = 0L
 
     /**
@@ -132,13 +133,14 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             unaskedRuns = if (unasked) retried() + 1 else 0
             began = System.nanoTime()
             run(session())
-            if (startOver) {
-                val disk = diskFile(settings.config.value)
-                log.appendText("\nThe last installation was cut short: starting over on an empty disk\n")
-                if (!unproven(disk).exists() || !disk.delete()) throw IOException("delete ${disk.name}")
+            while (startOver || relaunch) {
+                if (startOver) {
+                    val disk = diskFile(settings.config.value)
+                    log.appendText("\nThe last installation was cut short: starting over on an empty disk\n")
+                    if (!unproven(disk).exists() || !disk.delete()) throw IOException("delete ${disk.name}")
+                }
                 run(null)
             }
-            if (relaunch) run(null)
         } catch (e: Exception) {
             Log.e(TAG, "VM failed", e)
             log.appendText("\n${e.stackTraceToString()}")
@@ -155,6 +157,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         resumeError = null
         startOver = false
         relaunch = false
+        setAside = false
         leftovers = false
         try {
             var config = (session?.config ?: settings.config.value).also { active = it }
@@ -169,6 +172,11 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 config = settings.config.value.also { active = it } // a new disk has no Windows on it
             }
             if (settings.config.value.setup != Setup.NONE) unfinished.writeText("$unaskedRuns")
+            if (session == null) when (config.setup) {
+                Setup.PREPARING -> goBack(disk)
+                Setup.NONE -> if (copiedVars.exists()) { copiedVars.delete(); runCatching { qemuImg("snapshot", "-d", COPIED, disk.path) } }
+                else -> {}
+            }
             movedBefore = session?.moved ?: 0
             movedAtStage = 0
             readyFlow.value = false
@@ -192,10 +200,18 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // QEMU writes this itself, so it is right even if the app lost touch with the machine.
             if (BootWatcher.Source.DISK in BootWatcher.parse(serial.readText())) started(disk)
             if (mutable.value is VmState.Stopping) startOver = false
+            // Without it the installation still works; it just may not be interrupted.
+            if (relaunch && setAside) runCatching { keep(disk) }.onFailure { log.appendText("\n${it.message}\n") }
             if (startOver || relaunch) return
             if (resuming != null && mutable.value !is VmState.Stopping) {
                 // Open windows may hold unsaved work: keep the session and let the user try again or start afresh.
                 throw IOException(context.getString(R.string.error_continue, resumeError ?: describe(code)))
+            }
+            if (code == 128 + Native.SIGKILL && mutable.value !is VmState.Stopping && settings.config.value.setup != Setup.NONE && unaskedRuns < UNASKED_RETRIES) {
+                log.appendText("\nAndroid killed the machine: carrying on with the installation\n")
+                unaskedRuns++
+                relaunch = true
+                return
             }
             finish(code)
         } finally {
@@ -346,6 +362,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                             // depends on those: if Android killed QEMU now, it would come up damaged. The firmware has
                             // only just handed over, so this is the moment to change.
                             advance(boot)
+                            setAside = settings.config.value.setup == Setup.PREPARING
                             relaunch = true
                             Native.signal(pid, Native.SIGTERM)
                             return
@@ -381,9 +398,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         movedBefore = 0
         movedAtStage = moved() ?: 0
         settings.update { it.copy(setup = now) }
-        if (now == Setup.NONE) unfinished.delete()
-        else unfinished.writeText("0") // it got further, so carrying on is worth it
-        if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true }
+        unaskedRuns = 0 // it got further, so carrying on is worth it
+        if (now == Setup.NONE) unfinished.delete() else unfinished.writeText("0")
+        if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true; forget() }
     }
 
     /** Turns what the disk does into progress for the launcher. */
@@ -503,6 +520,32 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         if (unproven(disk).delete()) runCatching { sync(disk.parentFile!!) }
     }
 
+    /**
+     * Windows Setup gives up for good when the machine ends while it sets up devices. So the disk, and the firmware's
+     * settings with it, are kept as they were when everything had been copied, which is hours of work on a phone.
+     */
+    private val copiedVars = File(home, "vars.copied")
+
+    private fun keep(disk: File) {
+        qemuImg("snapshot", "-c", COPIED, disk.path)
+        val fresh = File(home, "vars.new")
+        vars.copyTo(fresh, overwrite = true)
+        if (!fresh.renameTo(copiedVars)) throw IOException("rename ${fresh.name}")
+    }
+
+    private fun goBack(disk: File) {
+        if (!copiedVars.exists()) return // a disk of version 0.2.1 or older
+        log.appendText("Windows starts from the disk as it was when copied\n")
+        qemuImg("snapshot", "-a", COPIED, disk.path)
+        copiedVars.copyTo(vars, overwrite = true)
+    }
+
+    /** Gives back the room the kept state takes up; if it fails, the next start tries again. */
+    private fun forget() {
+        if (!copiedVars.exists()) return
+        runCatching { qmp!!.forgetSnapshot("disk", COPIED) }.onSuccess { copiedVars.delete() }.onFailure { Log.w(TAG, "snapshot", it) }
+    }
+
     private fun prepareDisk(config: VmConfig): File {
         val disk = diskFile(config)
         disk.parentFile?.mkdirs()
@@ -513,6 +556,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val fresh = File(disk.path + ".new").apply { delete() }
             qemuImg("create", "-q", "-f", "qcow2", "-o", "lazy_refcounts=on", fresh.path, "${config.diskGb}G")
             if (!fresh.renameTo(disk)) throw IOException("rename ${fresh.name}")
+            copiedVars.delete()
             unproven(disk).writeText("Nothing has started from this disk yet.\n")
             resetFirmwareSettings()
             settings.update { it.copy(installed = false, setup = Setup.NONE) }
@@ -538,6 +582,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         discardSession()
         diskFile(settings.config.value).let { it.delete(); unproven(it).delete() }
         vars.delete()
+        copiedVars.delete()
         settings.update { it.copy(installed = false, setup = Setup.NONE) }
     }
 
@@ -599,6 +644,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     companion object {
         private const val TAG = "AndWindow"
         private const val ANSWER = "answer.iso"
+        private const val COPIED = "copied"
         private const val SAVE_MARGIN = 512L shl 20
         private const val FLASH_SIZE = 64L shl 20
         private const val MIN_FREE = 2L shl 30
