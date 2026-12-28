@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -148,7 +150,7 @@ private fun Controls(state: HomeState, on: HomeActions) {
             color = Room.Sun, trackColor = Room.PanelHigh, gapSize = 0.dp, drawStopIndicator = {},
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val icon = when {
             state.vm.alive -> Icons.Rounded.Fullscreen
             state.config.medium == null && !state.config.installed -> Icons.Rounded.Download
@@ -156,7 +158,7 @@ private fun Controls(state: HomeState, on: HomeActions) {
             state.config.installed -> Icons.Rounded.PowerSettingsNew
             else -> Icons.Rounded.PlayArrow
         }
-        Cta(primaryLabel(state), Modifier.weight(1f), icon, onClick = on.primary)
+        Cta(primaryLabel(state), Modifier.weight(1f).widthIn(min = 190.dp), icon, onClick = on.primary)
         when {
             state.vm == VmState.Running || state.vm == VmState.Paused -> R.string.action_save
             state.vm == VmState.Stopping -> R.string.vm_force

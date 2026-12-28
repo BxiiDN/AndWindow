@@ -265,8 +265,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val text = serial.takeIf { it.exists() }?.readText().orEmpty()
             val starts = BootWatcher.parse(text)
             for (boot in starts.drop(seen)) when (boot) {
-                // The disc asks for a key press and gives up after five seconds.
-                BootWatcher.Source.DISC -> pressAnyKey()
+                // Windows' disc asks for a key press and gives up after five seconds. Linux boot menus stop at any key.
+                BootWatcher.Source.DISC -> if (active?.medium?.windows == true) pressAnyKey()
                 BootWatcher.Source.DISK -> settings.update { it.copy(installed = true) }
             }
             seen = starts.size

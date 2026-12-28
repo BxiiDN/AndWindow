@@ -59,6 +59,8 @@ class ScreenshotTest {
     @Test fun homeWide() = home("home-wide", "en-$wide", HomeState(VmConfig(medium = medium, installed = true), VmState.Booting, diskUsed = 19_000_000_000))
     @Test fun homeFailed() = home("home-failed-in", "in-w360dp-h700dp-port-xhdpi", HomeState(VmConfig(medium = medium), VmState.Failed("Android menghentikan mesin ini, kemungkinan karena memori habis. Kurangi RAM lalu coba lagi.")))
 
+    @Test fun homeNarrow() = home("home-narrow", "en-w320dp-h640dp-port-xhdpi", HomeState(VmConfig(medium = medium, installed = true), VmState.Running))
+    @Test fun homeNarrowSaved() = home("home-narrow-in", "in-w320dp-h640dp-port-xhdpi", HomeState(VmConfig(medium = medium, installed = true), saved = true))
     @Test fun homeSaved() = home("home-saved-in", "in-$phone", HomeState(VmConfig(medium = medium, installed = true), saved = true, diskUsed = 19_000_000_000))
     @Test fun check() = shoot("check-in", "in-w412dp-h1750dp-port-xhdpi") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
     @Test fun checkEnglish() = shoot("check", "en-$phone") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }

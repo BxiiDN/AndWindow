@@ -27,3 +27,4 @@ The Windows installation turns off the TPM, Secure Boot, CPU, RAM and disk check
 - The Android build of QEMU lacked `preadv`/`pwritev`, because a build check looked for them the wrong way. Saving a session failed and disk access took a detour.
 - Saved sessions, reviewed before release: a session that Android interrupted while loading was thrown away without asking; it is now kept until the user decides. Deleting and writing sessions is synced to storage, so a flat battery cannot pair old memory with a newer disk. A session file that was cut short crashes QEMU 11.1.4, so the app checks its size first.
 - Boot settings were applied during Setup, where a failing command can end the installation. They now run at the first sign-in.
+- The app presses a key for Windows' "Press any key to boot from CD". It did so for Linux discs too, where any key stops the boot menu's countdown, so Linux never started. Found by the test on the Android emulator.
