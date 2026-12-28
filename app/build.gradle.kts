@@ -50,7 +50,14 @@ android {
     androidResources { noCompress += "fd" }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests {
+        isIncludeAndroidResources = true
+        // Robolectric downloads Android itself, outside Gradle's repositories; see settings.gradle.kts.
+        all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
+        }
+    } }
     lint { warningsAsErrors = false; abortOnError = true; disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable") }
 }
 
