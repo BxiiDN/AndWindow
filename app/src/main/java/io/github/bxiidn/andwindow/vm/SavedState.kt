@@ -11,7 +11,7 @@ import kotlinx.serialization.json.putJsonArray
 
 /** Everything needed to rebuild the machine a saved session belongs to: it only fits the same hardware. */
 @Serializable
-data class Session(val config: VmConfig, val medium: Boolean, val kvm: Boolean, val bytes: Long, /** By the current stage of an installation. */ val written: Long = 0)
+data class Session(val config: VmConfig, val medium: Boolean, val kvm: Boolean, val bytes: Long, /** Bytes the current stage of an installation has read and written. */ val moved: Long = 0)
 
 /** Writes a stopped machine to a file and brings it back, so Windows continues instead of booting. */
 object SavedState {

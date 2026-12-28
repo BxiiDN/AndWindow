@@ -68,9 +68,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** The installation is through and Windows goes on at its own screen, where the user belongs now. */
     val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
     fun readySeen() { readyFlow.value = false }
-    /** Written by the current stage before this QEMU process, and by this process before the stage. */
-    @Volatile private var writtenBefore = 0L
-    @Volatile private var writtenAtStage = 0L
+    /** Bytes read and written by the current stage before this QEMU process, and by this process before the stage. */
+    @Volatile private var movedBefore = 0L
+    @Volatile private var movedAtStage = 0L
     @Volatile private var resuming: Session? = null
     @Volatile private var resumeError: String? = null
     @Volatile private var withMedium = false
@@ -133,8 +133,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 settings.update { it.copy(setup = if (it.installsAlone) Setup.COPYING else if (it.installed) it.setup else Setup.NONE) }
                 config = settings.config.value.also { active = it } // a new disk has no Windows on it
             }
-            writtenBefore = session?.written ?: 0
-            writtenAtStage = 0
+            movedBefore = session?.moved ?: 0
+            movedAtStage = 0
             readyFlow.value = false
             // Once Windows starts from its disk the install disc is dead weight.
             iso = config.medium?.takeIf { if (session != null) session.medium else !(config.installed && it.windows) }?.let(::openMedium)
@@ -217,9 +217,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // The description comes last, once memory and disk are safely on storage.
             sync(sessionState)
             sync(diskFile(config))
-            val written = writtenBefore + client.written("disk") - writtenAtStage
+            val moved = movedBefore + client.moved() - movedAtStage
             val next = File(home, "session.new")
-            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length(), written)))
+            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length(), moved)))
             sync(next)
             if (!next.renameTo(sessionFile)) throw IOException("rename ${next.name}")
             sync(home)
@@ -307,8 +307,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         val before = settings.config.value.setup
         val now = Installation.after(before, boot)
         if (now == before) return
-        writtenBefore = 0
-        writtenAtStage = qmp?.written("disk") ?: 0
+        movedBefore = 0
+        movedAtStage = qmp?.moved() ?: 0
         settings.update { it.copy(setup = now) }
         if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true }
     }
@@ -325,12 +325,12 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val now = System.nanoTime()
             if (stage == Setup.NONE || now < next) return
             next = now + TimeUnit.SECONDS.toNanos(PROGRESS_SECONDS)
-            val total = qmp?.written("disk") ?: return
+            val total = qmp?.moved() ?: return
             // While paused nothing can happen, and that is no reason to worry anyone.
             if (total != last || mutable.value != VmState.Running) busy = now
             last = total
             installFlow.value = InstallProgress(
-                stage, Installation.percent(stage, writtenBefore + total - writtenAtStage),
+                stage, Installation.percent(stage, movedBefore + total - movedAtStage),
                 TimeUnit.NANOSECONDS.toMinutes(now - start).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),
             )
         }

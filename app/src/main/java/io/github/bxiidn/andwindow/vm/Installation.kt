@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 }
 
 /** What the launcher shows while Windows installs without a screen. */
-data class InstallProgress(val stage: Setup, val percent: Int, val minutes: Int = 0, /** Since the disk was last busy. */ val quietMinutes: Int = 0) {
+data class InstallProgress(val stage: Setup, val percent: Int, val minutes: Int = 0, /** Since a drive was last busy. */ val quietMinutes: Int = 0) {
     /** Setup may have run into something and be asking about it. */
     val stuck get() = quietMinutes >= QUIET_LIMIT
     companion object { const val QUIET_LIMIT = 30 }
@@ -28,19 +28,26 @@ object Installation {
         else -> Setup.NONE
     }
 
-    /** @param written bytes this stage has written to the virtual disk. */
-    fun percent(stage: Setup, written: Long): Int {
-        val (from, to, usual) = when (stage) {
-            Setup.NONE -> return 100
-            Setup.COPYING -> Triple(0, COPIED, COPY_BYTES)
-            Setup.PREPARING -> Triple(COPIED, 100, PREPARE_BYTES)
-        }
-        // The next stage begins when Windows restarts, not when an estimate says so.
-        return (from + (to - from) * written / usual).toInt().coerceIn(from, to - 1)
+    /** @param moved bytes this stage has read from and written to all drives. */
+    fun percent(stage: Setup, moved: Long): Int = when (stage) {
+        Setup.NONE -> 100
+        Setup.COPYING -> along(COPYING, 0, COPIED, moved)
+        Setup.PREPARING -> along(PREPARING, COPIED, 100, moved)
     }
 
-    // Measured on a complete installation of Windows 11 25H2; see docs/AUDIT.md.
+    /** The next stage begins when Windows restarts, not when an estimate says so: stop one short of [to]. */
+    private fun along(curve: List<Pair<Int, Int>>, from: Int, to: Int, moved: Long): Int {
+        val mb = moved shr 20
+        val next = curve.indexOfFirst { it.first > mb }
+        if (next < 0) return to - 1
+        val (x0, y0) = if (next == 0) 0 to from else curve[next - 1]
+        val (x1, y1) = curve[next]
+        return (y0 + (y1 - y0) * (mb - x0) / (x1 - x0)).toInt().coerceIn(from, to - 1)
+    }
+
+    // MiB moved to percent of the time it took, from a complete installation of Windows 11 25H2; see docs/AUDIT.md.
+    // Windows copies in bursts and then works for long stretches, so bytes alone would leap ahead and stall.
     private const val COPIED = 70
-    private const val COPY_BYTES = 18L shl 30
-    private const val PREPARE_BYTES = 3L shl 30
+    private val COPYING = listOf(18000 to 69)
+    private val PREPARING = listOf(3000 to 99)
 }

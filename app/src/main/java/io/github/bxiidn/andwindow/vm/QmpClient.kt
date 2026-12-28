@@ -70,9 +70,9 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         return reply
     }
 
-    /** Bytes the guest has written to [drive] since QEMU started. */
-    fun written(drive: String): Long = execute("query-blockstats")["return"]!!.jsonArray.map { it.jsonObject }
-        .first { it["device"]?.jsonPrimitive?.contentOrNull == drive }["stats"]!!.jsonObject["wr_bytes"]!!.jsonPrimitive.long
+    /** Bytes the guest has read from and written to all its drives since QEMU started. */
+    fun moved(): Long = execute("query-blockstats")["return"]!!.jsonArray
+        .mapNotNull { it.jsonObject["stats"]?.jsonObject }.sumOf { it["rd_bytes"]!!.jsonPrimitive.long + it["wr_bytes"]!!.jsonPrimitive.long }
 
     fun sendKey(vararg qcodes: String) = execute("send-key") {
         putJsonArray("keys") { for (k in qcodes) addJsonObject { put("type", "qcode"); put("data", k) } }
