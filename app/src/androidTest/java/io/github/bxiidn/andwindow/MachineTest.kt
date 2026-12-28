@@ -100,6 +100,25 @@ class MachineTest {
             session.type("uname -a; nproc; free -m\n"); Thread.sleep(6000)
             assertTrue("typing changes the picture", lit(session.framebuffer.value!!) != last)
             shot("linux-shell")
+            // Save the session, let the process end, and continue it in a new one.
+            val before = lit(session.framebuffer.value!!)
+            app.engine.saveAndClose()
+            waitFor("saved", 120) { app.engine.state.value == VmState.Off }
+            assertTrue(app.engine.saved.value)
+            val clock = System.nanoTime()
+            instrumentation.runOnMainSync { VmService.start(app) }
+            waitFor("continued", 120) { app.engine.state.value == VmState.Running }
+            android.util.Log.i("MachineTest", "continued in ${(System.nanoTime() - clock) / 1_000_000} ms")
+            assertTrue("the saved session is used once", !app.engine.saved.value)
+            waitFor("the same screen", 60) { lit(session.framebuffer.value!!) in before * 9 / 10..before * 11 / 10 + 400 }
+            session.type("echo still here\n"); Thread.sleep(5000)
+            assertTrue("the guest still listens", lit(session.framebuffer.value!!) > before)
+            shot("linux-continued")
         }
+    }
+
+    @Test fun theCheckReadsThisDevice() {
+        val facts = DeviceProbe.read(app, app.engine)
+        assertTrue("$facts", facts.ramMb > 1000 && facts.cores > 0 && facts.freeBytes > 0 && facts.gles3 && facts.screenWidth > 0)
     }
 }

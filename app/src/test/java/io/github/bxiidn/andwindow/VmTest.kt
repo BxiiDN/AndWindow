@@ -72,6 +72,7 @@ class VmTest {
         for (tune in listOf(true, false)) {
             val xml = Unattend.build(template, VmConfig(medium = Medium("x", language = "ja-JP"), userName = "Ayu Ñ", tuneWindows = tune))
             assertFalse(xml.contains("{{"))
+            assertEquals(tune, xml.contains("""reg add HKLM\SYSTEM\CurrentControlSet\Services\SysMain /v Start /t REG_DWORD /d 4 /f""")); assertTrue(xml.contains("/d 4294967295 /f"))
             val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
             assertEquals("Ayu Ñ", doc.getElementsByTagName("Username").item(0).textContent)
             assertEquals("ja-JP", doc.getElementsByTagName("SystemLocale").item(0).textContent)

@@ -22,7 +22,7 @@ class VmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val engine = (application as App).engine
-        if (intent?.action == ACTION_POWER) { engine.powerButton(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_SAVE) { engine.saveAndClose(); return START_NOT_STICKY }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         startForeground(NOTIFICATION, notification(), type)
         if (running) return START_NOT_STICKY
@@ -45,20 +45,20 @@ class VmService : Service() {
 
     private fun notification(): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val power = PendingIntent.getService(this, 1, Intent(this, VmService::class.java).setAction(ACTION_POWER), PendingIntent.FLAG_IMMUTABLE)
+        val save = PendingIntent.getService(this, 1, Intent(this, VmService::class.java).setAction(ACTION_SAVE), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, App.CHANNEL_VM)
             .setSmallIcon(R.drawable.ic_window)
             .setContentTitle(getString(R.string.notification_running))
             .setContentText(getString(R.string.notification_open))
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.shut_down), power).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.action_save), save).build())
             .build()
     }
 
     companion object {
         private const val NOTIFICATION = 1
-        private const val ACTION_POWER = "power"
+        private const val ACTION_SAVE = "save"
         fun start(context: Context) { context.startForegroundService(Intent(context, VmService::class.java)) }
     }
 }

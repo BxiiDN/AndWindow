@@ -49,7 +49,7 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
 
     /** Blocking; keep off the main thread. */
     @Synchronized
-    fun execute(command: String, arguments: (JsonObjectBuilder.() -> Unit)? = null): JsonObject {
+    fun execute(command: String, seconds: Long = 60, arguments: (JsonObjectBuilder.() -> Unit)? = null): JsonObject {
         if (closed) throw IOException("QMP is closed")
         val msg = buildJsonObject {
             put("execute", command)
@@ -57,7 +57,7 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         }
         output.write((msg.toString() + "\n").toByteArray())
         output.flush()
-        val reply = replies.poll(60, TimeUnit.SECONDS) // a busy phone can stall QEMU for a while
+        val reply = replies.poll(seconds, TimeUnit.SECONDS) // a busy phone can stall QEMU for a while
         if (reply == null) {
             // A late reply would be taken for the answer to the next command.
             close()

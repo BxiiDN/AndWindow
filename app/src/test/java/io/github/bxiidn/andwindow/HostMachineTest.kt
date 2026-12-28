@@ -46,7 +46,7 @@ class HostMachineTest {
             "$home/disk.qcow2", iso = iso, answerIso = answer.path, serialLog = "$home/serial.log",
         ))
         val log = File(home, "qemu.log")
-        val process = ProcessBuilder(listOf(qemu) + argv).directory(home).redirectErrorStream(true).redirectOutput(log).start()
+        var process = ProcessBuilder(listOf(qemu) + argv).directory(home).redirectErrorStream(true).redirectOutput(log).start()
         val shots = File("build/machine").apply { mkdirs() }
         try {
             fun connect(name: String): SocketChannel {
@@ -100,6 +100,36 @@ class HostMachineTest {
                 shot("shell")
                 assertNotEquals(last, lit())
             }
+            // Save, end QEMU, start another one and continue: the shell must still be there.
+            qmp.execute("stop")
+            var clock = System.nanoTime()
+            SavedState.save(qmp, "$home/session.bin")
+            println("saved in ${(System.nanoTime() - clock) / 1_000_000} ms, ${File(home, "session.bin").length() shr 20} MiB")
+            runCatching { qmp.execute("quit") }
+            assertTrue(process.waitFor(20, TimeUnit.SECONDS))
+            val before = lit()
+            listOf(QemuCommand.QMP_SOCKET, QemuCommand.VNC_SOCKET).forEach { File(home, it).delete() }
+            clock = System.nanoTime()
+            process = ProcessBuilder(listOf(qemu) + argv + listOf("-incoming", "defer")).directory(home).redirectErrorStream(true).redirectOutput(log).start()
+            val control2 = connect(QemuCommand.QMP_SOCKET)
+            val qmp2 = QmpClient(Channels.newInputStream(control2), Channels.newOutputStream(control2)) {}
+            SavedState.load(qmp2, "$home/session.bin")
+            qmp2.execute("cont")
+            println("continued in ${(System.nanoTime() - clock) / 1_000_000} ms")
+            fb = null
+            val screen2 = connect(QemuCommand.VNC_SOCKET)
+            val rfb2 = RfbClient(Channels.newInputStream(screen2), Channels.newOutputStream(screen2), object : RfbClient.Listener {
+                override fun onResize(framebuffer: Framebuffer) { fb = framebuffer }
+                override fun onFrame() {}
+                override fun onAudio(pcm: ByteArray, length: Int) {}
+            })
+            thread(isDaemon = true) { runCatching { rfb2.run(audio = false) } }
+            waitFor("the same picture", 60) { fb?.width == 1360 && lit().let { it > before * 9 / 10 && it < before * 11 / 10 + 200 } }
+            if (iso != null) {
+                for (c in "echo still here\n") { val (code, _) = Keys.forChar(c)!!; rfb2.key(code, true); rfb2.key(code, false) }
+                waitFor("the guest still listens", 60) { lit() > before + 100 }
+            }
+            shot("continued")
             process.destroy()
             assertTrue("QEMU ends when asked", process.waitFor(20, TimeUnit.SECONDS))
             println("audio messages seen: $audio")

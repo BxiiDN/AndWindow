@@ -26,11 +26,13 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
-    config: VmConfig, device: Device, running: Boolean, change: Change,
-    onDeleteDisk: () -> Unit, onLog: () -> Unit, onSource: () -> Unit, onBack: () -> Unit,
+    config: VmConfig, device: Device, running: Boolean, saved: Boolean, change: Change,
+    onDeleteDisk: () -> Unit, onLog: () -> Unit, onCheck: () -> Unit, onSource: () -> Unit, onBack: () -> Unit,
 ) = Page(stringResource(R.string.settings), onBack) {
     if (running) Notice(stringResource(R.string.restart_note))
+    if (!running && saved) Notice(stringResource(R.string.saved_note))
     Section(stringResource(R.string.section_hardware)) {
+        QuietButton(stringResource(R.string.check_title), Modifier.fillMaxWidth(), onClick = onCheck)
         RamEditor(config, device, change)
         CpuEditor(config, device, change)
         DiskEditor(config, device, change)

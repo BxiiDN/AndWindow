@@ -45,7 +45,8 @@ class ScreenshotTest {
         File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun home(name: String, q: String, s: HomeState) = shoot(name, q) { HomeScreen(s.copy(moving = false), HomeActions()) }
+    private fun home(name: String, q: String, s: HomeState) = shoot(name, q) { HomeScreen(s.copy(moving = false, report = DeviceCheck.assess(facts, s.config)), HomeActions()) }
+    private val facts = DeviceFacts("Galaxy S24", "Qualcomm SM8650", 35, true, 11400, 8192, listOf(2265600, 2265600, 3148800, 3148800, 3148800, 2956800, 2956800, 3302400), 8, true, 96_000_000_000, "", true, false, 2340, 1080)
     private val job = Job("https://x.microsoft.com/win.iso", medium.name, "en-US", true, 7_299_147_776)
 
     @Test fun homeEmpty() = home("home-empty-in", "in-$phone", HomeState(VmConfig()))
@@ -58,10 +59,14 @@ class ScreenshotTest {
     @Test fun homeWide() = home("home-wide", "en-$wide", HomeState(VmConfig(medium = medium, installed = true), VmState.Booting, diskUsed = 19_000_000_000))
     @Test fun homeFailed() = home("home-failed-in", "in-w360dp-h700dp-port-xhdpi", HomeState(VmConfig(medium = medium), VmState.Failed("Android menghentikan mesin ini, kemungkinan karena memori habis. Kurangi RAM lalu coba lagi.")))
 
+    @Test fun homeSaved() = home("home-saved-in", "in-$phone", HomeState(VmConfig(medium = medium, installed = true), saved = true, diskUsed = 19_000_000_000))
+    @Test fun check() = shoot("check-in", "in-w412dp-h1750dp-port-xhdpi") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
+    @Test fun checkEnglish() = shoot("check", "en-$phone") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
+
     @Test fun catalog() = shoot("catalog", "en-$phone") {
         CatalogScreen(Catalog.parse(File("src/main/assets/catalog.json").readText()).entries, listOf(DownloadState(job, job.size, job.size, DownloadState.Phase.DONE)), medium, CatalogActions())
     }
-    @Test fun settings() = shoot("settings-in", "in-w412dp-h2600dp-port-xhdpi") { SettingsScreen(VmConfig(medium = medium), Device(diskGb = 64, volumes = listOf("" to 9_000_000_000, "/sd" to 90_000_000_000)), false, {}, {}, {}, {}, {}) }
+    @Test fun settings() = shoot("settings-in", "in-w412dp-h2600dp-port-xhdpi") { SettingsScreen(VmConfig(medium = medium), Device(diskGb = 64, volumes = listOf("" to 9_000_000_000, "/sd" to 90_000_000_000)), false, true, {}, {}, {}, {}, {}, {}) }
     @Test fun vmControls() = shoot("vm-controls", "en-$wide") {
         VmScreen(VmState.Running, true, TouchMode.DIRECT, startOpen = true, on = VmActions()) { m -> Box(m.background(Color(0xFF1B5FA8))) }
     }

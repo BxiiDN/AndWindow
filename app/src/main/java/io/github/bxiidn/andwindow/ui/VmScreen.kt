@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ class VmActions(
     val powerButton: () -> Unit = {},
     val restart: () -> Unit = {},
     val force: () -> Unit = {},
+    val save: () -> Unit = {},
     val leave: () -> Unit = {},
 )
 
@@ -74,6 +76,12 @@ fun VmScreen(state: VmState, hasPicture: Boolean, touch: TouchMode, startOpen: B
         if (!hasPicture) Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (state is VmState.Preparing) state.step else R.string.vm_waiting), style = MaterialTheme.typography.titleLarge, color = Room.Cream)
             Text(stringResource(R.string.home_starting_sub), style = MaterialTheme.typography.bodyLarge, color = Room.Mist)
+        }
+        if (state == VmState.Saving) Column(
+            Modifier.align(Alignment.Center).clip(RoundedCornerShape(28.dp)).background(Room.Wall.copy(alpha = .94f)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.home_saving, "Windows"), style = MaterialTheme.typography.titleLarge, color = Room.Cream)
+            Text(stringResource(R.string.home_saving_sub), style = MaterialTheme.typography.bodyLarge, color = Room.Mist)
         }
         if (state == VmState.Paused) Box(Modifier.align(Alignment.Center)) { Cta(stringResource(R.string.action_resume), icon = Icons.Rounded.PlayArrow, onClick = on.resume) }
         // Halfway down the right edge: clear of the taskbar, the Start button and window controls.
@@ -125,6 +133,7 @@ private fun ControlSheet(state: VmState, touch: TouchMode, on: VmActions, close:
             Tool(Icons.Rounded.RestartAlt, stringResource(R.string.vm_restart), Modifier.weight(1f), onClick = on.restart)
             Tool(Icons.Rounded.Close, stringResource(R.string.vm_force), Modifier.weight(1f)) { confirmForce = true }
         }
+        Cta(stringResource(R.string.action_save), Modifier.fillMaxWidth(), Icons.Rounded.Save) { close(); on.save() }
         QuietButton(stringResource(R.string.vm_leave), Modifier.fillMaxWidth(), Icons.AutoMirrored.Rounded.ExitToApp, onClick = on.leave)
     }
 }

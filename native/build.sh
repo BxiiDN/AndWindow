@@ -84,6 +84,7 @@ if ! done_ qemu; then
     --enable-tools --with-coroutine=sigaltstack --disable-werror --disable-debug-info \
     --enable-lto --disable-qom-cast-debug \
     --extra-cflags="-I$P/include -O3" --extra-ldflags="-L$P/lib"
+  grep -q '^#define CONFIG_PREADV' build/config-host.h || { echo "preadv was not found; saved sessions would fail" >&2; exit 1; }
   ninja -C build -j"$JOBS" qemu-system-aarch64 qemu-img
   mark qemu
 fi

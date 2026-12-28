@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -46,6 +47,8 @@ import io.github.bxiidn.andwindow.download.CatalogEntry
 import io.github.bxiidn.andwindow.download.DownloadState
 import io.github.bxiidn.andwindow.download.Job
 import io.github.bxiidn.andwindow.ui.*
+import io.github.bxiidn.andwindow.vm.DeviceCheck
+import io.github.bxiidn.andwindow.vm.DeviceFacts
 import io.github.bxiidn.andwindow.vm.Medium
 import io.github.bxiidn.andwindow.vm.VmEngine
 import io.github.bxiidn.andwindow.vm.VmService
@@ -53,7 +56,7 @@ import io.github.bxiidn.andwindow.vm.VmState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class Route { HOME, CATALOG, WEB, SETTINGS, LOG, VM }
+private enum class Route { HOME, CATALOG, WEB, SETTINGS, CHECK, LOG, VM }
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as App
@@ -74,6 +77,10 @@ class MainActivity : ComponentActivity() {
         val kvm = remember { VmEngine.kvmUsable() }
         val change: Change = { app.settings.update(it) }
         var tile by remember { mutableStateOf<Tile?>(null) }
+        val saved by app.engine.saved.collectAsStateWithLifecycle()
+        val problem by app.engine.problem.collectAsStateWithLifecycle()
+        LaunchedEffect(problem) { problem?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); app.engine.problemSeen() } }
+        var starting by remember { mutableStateOf(false) }
         var forcing by remember { mutableStateOf(false) }
         var webEntry by remember { mutableStateOf<CatalogEntry?>(null) }
 
@@ -81,6 +88,9 @@ class MainActivity : ComponentActivity() {
         val device by produceState(Device(maxRamMb = Settings.maxRamMb(this), kvm = kvm), route, vm.alive, tile, config.volume) {
             value = withContext(Dispatchers.IO) { device(kvm) }
         }
+        // The facts change little; free space is why they are read again with every screen.
+        val facts by produceState<DeviceFacts?>(null, route) { value = withContext(Dispatchers.IO) { DeviceProbe.read(this@MainActivity, app.engine) } }
+        val report = facts?.let { DeviceCheck.assess(it, config, device.diskGb > 0, config.medium != null) }
         val diskUsed by produceState(0L, route, vm.alive, config) { value = withContext(Dispatchers.IO) { app.engine.diskUsage(config) } }
 
         // The first finished download is what the user came for.
@@ -103,16 +113,22 @@ class MainActivity : ComponentActivity() {
         BackHandler(route != Route.HOME) { route = if (route == Route.WEB) Route.CATALOG else if (route == Route.LOG) Route.SETTINGS else Route.HOME }
         when (route) {
             Route.HOME -> HomeScreen(
-                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, moving = !vm.alive),
+                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, moving = !vm.alive),
                 HomeActions(
                     primary = {
                         when {
                             vm.alive -> route = Route.VM
-                            config.medium == null && !config.installed -> route = Route.CATALOG
+                            config.medium == null && !config.installed && !saved -> route = Route.CATALOG
                             else -> { notifications(); VmService.start(this); route = Route.VM }
                         }
                     },
-                    shutDown = { if (vm == VmState.Running) app.engine.powerButton() else forcing = true },
+                    secondary = {
+                        when {
+                            vm == VmState.Running || vm == VmState.Paused -> app.engine.saveAndClose()
+                            vm.alive -> forcing = true
+                            else -> starting = true
+                        }
+                    }, check = { route = Route.CHECK },
                     tile = { tile = it }, catalog = { route = Route.CATALOG }, settings = { route = Route.SETTINGS }, log = { route = Route.LOG },
                     touch = { v -> change { it.copy(touchMode = v) } }, gpu = { v -> change { it.copy(gpuRender = v) } },
                 ),
@@ -135,8 +151,9 @@ class MainActivity : ComponentActivity() {
                     route = Route.CATALOG
                 }, onBack = { route = Route.CATALOG })
             }
-            Route.SETTINGS -> SettingsScreen(config, device, vm.alive, change,
-                onDeleteDisk = { app.engine.deleteDisk(); route = Route.HOME }, onLog = { route = Route.LOG },
+            Route.CHECK -> report?.let { r -> CheckScreen(r, config, vm.alive, onApply = { change { r.recommended.copy(installed = it.installed, medium = it.medium) } }, onBack = { route = Route.HOME }) }
+            Route.SETTINGS -> SettingsScreen(config, device, vm.alive, saved, change,
+                onDeleteDisk = { app.engine.deleteDisk(); route = Route.HOME }, onLog = { route = Route.LOG }, onCheck = { route = Route.CHECK },
                 onSource = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))) }, onBack = { route = Route.HOME })
             Route.LOG -> Page(stringResource(R.string.log), { route = Route.SETTINGS }) {
                 val text by produceState("") { value = withContext(Dispatchers.IO) { app.engine.log.takeIf { it.exists() }?.readText()?.takeLast(20_000).orEmpty() } }
@@ -149,6 +166,9 @@ class MainActivity : ComponentActivity() {
         }
         // Asked nicely already, or in no state to listen: offer the plug, but never pull it unasked.
         if (forcing && vm.alive) Confirm(stringResource(R.string.vm_force), stringResource(R.string.vm_force_about), stringResource(R.string.vm_force), { forcing = false }) { forcing = false; app.engine.forceOff() }
+        if (starting) Confirm(stringResource(R.string.fresh_title), stringResource(R.string.fresh_text), stringResource(R.string.action_fresh), { starting = false }) {
+            starting = false; app.engine.discardSession(); VmService.start(this); route = Route.VM
+        }
         tile?.let { Sheet({ tile = null }) { when (it) {
             Tile.RAM -> RamEditor(config, device, change)
             Tile.CPU -> CpuEditor(config, device, change)
@@ -191,7 +211,7 @@ class MainActivity : ComponentActivity() {
         VmScreen(vm, framebuffer != null, touch, on = VmActions(
             keyboard = { view?.toggleKeyboard() }, chord = { session.chord(*it) },
             touch = { touch = it; view?.mode = it; app.settings.update { c -> c.copy(touchMode = it) } }, fit = { view?.resetZoom() },
-            pause = app.engine::pause, resume = app.engine::resume, powerButton = app.engine::powerButton, restart = app.engine::reset, force = app.engine::forceOff, leave = leave,
+            pause = app.engine::pause, resume = app.engine::resume, powerButton = app.engine::powerButton, restart = app.engine::reset, force = app.engine::forceOff, save = app.engine::saveAndClose, leave = leave,
         )) { modifier ->
             AndroidView({ VmView(it, config, session, app.engine::touch).also { v -> view = v } }, modifier, update = { it.setFramebuffer(framebuffer) })
         }

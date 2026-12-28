@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bxiidn.andwindow.R
 import io.github.bxiidn.andwindow.download.DownloadState
+import io.github.bxiidn.andwindow.vm.DeviceReport
 import io.github.bxiidn.andwindow.vm.TouchMode
 import io.github.bxiidn.andwindow.vm.VmConfig
 import io.github.bxiidn.andwindow.vm.VmState
@@ -65,6 +66,9 @@ data class HomeState(
     val maxRamMb: Int = 12288,
     val deviceCores: Int = 8,
     val kvm: Boolean = false,
+    /** A saved session is waiting. */
+    val saved: Boolean = false,
+    val report: DeviceReport? = null,
     /** Off for screenshots, and while the VM runs: drawing would take processor time from Windows. */
     val moving: Boolean = true,
 ) {
@@ -74,20 +78,22 @@ data class HomeState(
     val light get() = when (vm) {
         VmState.Running -> 1f
         VmState.Booting, is VmState.Preparing -> .52f
-        VmState.Paused, VmState.Stopping -> .34f
-        else -> if (downloading) .12f + .40f * download!!.fraction else 0f
+        VmState.Paused, VmState.Stopping, VmState.Saving -> .34f
+        else -> if (saved) .22f else if (downloading) .12f + .40f * download!!.fraction else 0f
     }
     val openness get() = when (vm) {
         VmState.Running -> 1f
         VmState.Booting, is VmState.Preparing -> .72f
-        VmState.Paused, VmState.Stopping -> .45f
-        else -> if (downloading) .25f + .3f * download!!.fraction else if (config.medium != null || config.installed) .32f else .18f
+        VmState.Paused, VmState.Stopping, VmState.Saving -> .45f
+        else -> if (downloading) .25f + .3f * download!!.fraction else if (saved) .5f else if (config.medium != null || config.installed) .32f else .18f
     }
 }
 
 class HomeActions(
     val primary: () -> Unit = {},
-    val shutDown: () -> Unit = {},
+    /** The button next to the main one: save while running, start afresh while a session waits. */
+    val secondary: () -> Unit = {},
+    val check: () -> Unit = {},
     val tile: (Tile) -> Unit = {},
     val catalog: () -> Unit = {},
     val settings: () -> Unit = {},
@@ -146,13 +152,20 @@ private fun Controls(state: HomeState, on: HomeActions) {
         val icon = when {
             state.vm.alive -> Icons.Rounded.Fullscreen
             state.config.medium == null && !state.config.installed -> Icons.Rounded.Download
+            state.saved -> Icons.Rounded.PlayArrow
             state.config.installed -> Icons.Rounded.PowerSettingsNew
             else -> Icons.Rounded.PlayArrow
         }
         Cta(primaryLabel(state), Modifier.weight(1f), icon, onClick = on.primary)
-        if (state.vm.alive) QuietButton(stringResource(R.string.shut_down), Modifier.height(60.dp), onClick = on.shutDown)
+        when {
+            state.vm == VmState.Running || state.vm == VmState.Paused -> R.string.action_save
+            state.vm == VmState.Stopping -> R.string.vm_force
+            !state.vm.alive && state.saved -> R.string.action_fresh
+            else -> null
+        }?.let { QuietButton(stringResource(it), Modifier.height(60.dp), onClick = on.secondary) }
         if (state.vm is VmState.Failed) QuietButton(stringResource(R.string.action_log), Modifier.height(60.dp), onClick = on.log)
     }
+    state.report?.let { CheckCard(it, it.applied(state.config), on.check) }
     Tiles(state, on.tile)
     Panel {
         Text(stringResource(R.string.touch_title), style = MaterialTheme.typography.titleMedium, color = Room.Cream)
@@ -188,9 +201,11 @@ private fun headline(s: HomeState): String = when (s.vm) {
     VmState.Running -> stringResource(R.string.home_running, s.guest)
     VmState.Paused -> stringResource(R.string.home_paused, s.guest)
     VmState.Stopping -> stringResource(R.string.home_stopping, s.guest)
+    VmState.Saving -> stringResource(R.string.home_saving, s.guest)
     VmState.Booting, is VmState.Preparing -> stringResource(R.string.home_starting, s.guest)
     is VmState.Failed -> stringResource(R.string.home_failed, s.guest)
     VmState.Off -> when {
+        s.saved -> stringResource(R.string.home_saved, s.guest)
         s.config.installed -> stringResource(R.string.home_off, s.guest)
         s.config.medium?.windows == true -> stringResource(R.string.home_ready)
         s.config.medium != null -> stringResource(R.string.home_ready_linux)
@@ -206,9 +221,11 @@ private fun subline(s: HomeState): String = when (val vm = s.vm) {
     )
     is VmState.Preparing -> stringResource(vm.step)
     VmState.Booting -> stringResource(R.string.home_starting_sub)
+    VmState.Saving -> stringResource(R.string.home_saving_sub)
     is VmState.Failed -> vm.message
     VmState.Off -> when {
         s.downloading -> downloadLine(s.download!!)
+        s.saved -> stringResource(R.string.home_saved_sub)
         s.config.installed -> stringResource(R.string.home_off_sub, bytes(s.diskUsed), s.config.diskGb)
         s.config.medium != null -> s.config.medium.name
         else -> stringResource(R.string.home_none_sub)
@@ -227,6 +244,7 @@ fun downloadLine(d: DownloadState): String = when (d.phase) {
 @Composable
 private fun primaryLabel(s: HomeState): String = when {
     s.vm.alive -> stringResource(R.string.action_open)
+    s.saved -> stringResource(R.string.action_continue)
     s.config.installed -> stringResource(R.string.action_start)
     s.config.medium?.windows == true -> stringResource(R.string.action_install)
     s.config.medium != null -> stringResource(R.string.action_start)

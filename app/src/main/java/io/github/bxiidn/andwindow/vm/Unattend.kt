@@ -4,16 +4,35 @@ package io.github.bxiidn.andwindow.vm
 object Unattend {
     const val EDITION = "Windows 11 Pro"
 
-    // Background work that a translated CPU cannot afford.
-    private val TUNING = listOf(
-        """reg add HKLM\SYSTEM\CurrentControlSet\Services\SysMain /v Start /t REG_DWORD /d 4 /f""",
-        """reg add HKLM\SYSTEM\CurrentControlSet\Services\WSearch /v Start /t REG_DWORD /d 4 /f""",
-        """reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\DWM /v DisallowAnimations /t REG_DWORD /d 1 /f""",
+    // Background work that a translated processor cannot afford, most of it at sign-in.
+    private val TUNING = listOf("SysMain", "WSearch", "DiagTrack", "MapsBroker").map {
+        reg("""SYSTEM\CurrentControlSet\Services\$it""", "Start", 4)
+    } + listOf(
+        reg("""SOFTWARE\Policies\Microsoft\Windows\DWM""", "DisallowAnimations", 1),
+        reg("""SOFTWARE\Policies\Microsoft\Dsh""", "AllowNewsAndInterests", 0),
+        reg("""SOFTWARE\Policies\Microsoft\Windows\CloudContent""", "DisableWindowsConsumerFeatures", 1),
+        reg("""SOFTWARE\Policies\Microsoft\Edge""", "StartupBoostEnabled", 0),
+        reg("""SOFTWARE\Policies\Microsoft\Edge""", "BackgroundModeEnabled", 0),
+        // Updates still arrive, but only when the user asks: unpacking one can take hours here.
+        reg("""SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU""", "AUOptions", 2),
+        "bcdedit /timeout 0",
+        // Android may end the machine without warning; do not answer that with a slow repair attempt.
+        "bcdedit /set {default} bootstatuspolicy IgnoreAllFailures",
     )
+
+    // A saved session wakes up with an old clock: let Windows look at the time often and accept any jump.
+    private val CLOCK = listOf(
+        reg("""SYSTEM\CurrentControlSet\Services\W32Time""", "Start", 2),
+        reg("""SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient""", "SpecialPollInterval", 300),
+        reg("""SYSTEM\CurrentControlSet\Services\W32Time\Config""", "MaxPosPhaseCorrection", 0xFFFFFFFF),
+    )
+
+    private fun reg(key: String, name: String, value: Long) = "reg add HKLM\\$key /v $name /t REG_DWORD /d $value /f"
+    private fun reg(key: String, name: String, value: Int) = reg(key, name, value.toLong())
 
     fun build(template: String, config: VmConfig): String {
         val c = config.sanitized()
-        val tuning = if (!c.tuneWindows) "" else TUNING.withIndex().joinToString("\n") { (i, cmd) ->
+        val tuning = (CLOCK + if (c.tuneWindows) TUNING else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <RunSynchronousCommand wcm:action="add"><Order>${i + 3}</Order><Path>${xml(cmd)}</Path></RunSynchronousCommand>"""
         }
         return template

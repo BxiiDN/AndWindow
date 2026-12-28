@@ -14,6 +14,8 @@ data class HostFiles(
     val answerIso: String? = null,
     val serialLog: String,
     val kvm: Boolean = false,
+    /** Wait for a saved session instead of booting. */
+    val resume: Boolean = false,
 )
 
 /** Builds the QEMU argument list. Pure, so tests can check it without a device. */
@@ -62,7 +64,9 @@ object QemuCommand {
         if (c.touchMode == TouchMode.MULTITOUCH) arg("-device", "virtio-multitouch-pci,id=touch")
 
         // NVMe: Windows has the driver, so Setup sees the disk without any extra media.
-        arg("-drive", "if=none,id=disk,format=qcow2,cache=writeback,discard=unmap,detect-zeroes=unmap,file=${escape(host.disk)}")
+        // Until Windows is on the disk there is nothing to lose, and skipping flushes makes Setup faster.
+        val cache = if (c.installed) "writeback" else "unsafe"
+        arg("-drive", "if=none,id=disk,format=qcow2,cache=$cache,discard=unmap,detect-zeroes=unmap,file=${escape(host.disk)}")
         arg("-device", "nvme,drive=disk,serial=andwindow,bootindex=0")
 
         host.iso?.let { iso ->
@@ -91,5 +95,6 @@ object QemuCommand {
         arg("-qmp", "unix:$QMP_SOCKET,server=on,wait=off")
         arg("-serial", "file:${host.serialLog}")
         arg("-monitor", "none")
+        if (host.resume) arg("-incoming", "defer")
     }
 }

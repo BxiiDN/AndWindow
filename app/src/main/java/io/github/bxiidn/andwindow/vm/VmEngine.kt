@@ -24,6 +24,7 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
 
 sealed interface VmState {
     data object Off : VmState
@@ -32,6 +33,8 @@ sealed interface VmState {
     data object Running : VmState
     data object Paused : VmState
     data object Stopping : VmState
+    /** Writing the session to storage; the machine ends when that is done. */
+    data object Saving : VmState
     data class Failed(val message: String) : VmState
 
     val alive get() = this !is Off && this !is Failed
@@ -47,6 +50,18 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     private val serial = File(home, "serial.log")
     private val vars = File(home, "vars.fd")
     val vncSocket = File(home, QemuCommand.VNC_SOCKET)
+
+    private val sessionFile = File(home, "session.json")
+    private val sessionState = File(home, "session.bin")
+    private val savedFlow = MutableStateFlow(sessionFile.exists())
+    /** A saved session is waiting to be continued. */
+    val saved: StateFlow<Boolean> = savedFlow.asStateFlow()
+    private val problemFlow = MutableStateFlow<String?>(null)
+    /** Something to tell the user that did not end the machine. */
+    val problem: StateFlow<String?> = problemFlow.asStateFlow()
+    fun problemSeen() { problemFlow.value = null }
+    @Volatile private var resuming: Session? = null
+    @Volatile private var withMedium = false
 
     @Volatile private var pid = 0
     @Volatile private var qmp: QmpClient? = null
@@ -74,17 +89,32 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             if (mutable.value.alive) return
             mutable.value = VmState.Preparing(R.string.step_files)
         }
-        var iso: ParcelFileDescriptor? = null
-        var dns: ConnectivityManager.NetworkCallback? = null
         try {
-            val config = settings.config.value.also { active = it }
             home.mkdirs()
             log.writeText("")
+            // A session that cannot be continued is dropped, and Windows boots as it would after a power cut.
+            if (!run(session()) && resuming != null) { discardSession(); run(null) }
+        } catch (e: Exception) {
+            Log.e(TAG, "VM failed", e)
+            log.appendText("\n${e.stackTraceToString()}")
+            mutable.value = VmState.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** One life of the QEMU process. False if [session] could not be continued. */
+    private fun run(session: Session?): Boolean {
+        var iso: ParcelFileDescriptor? = null
+        var dns: ConnectivityManager.NetworkCallback? = null
+        resuming = session
+        try {
+            val config = (session?.config ?: settings.config.value).also { active = it }
             serial.writeText("")
             val firmware = extractFirmware()
-            val disk = prepareDisk(config)
-            iso = config.medium?.let(::openMedium)
-            val answer = answerIso(config)
+            val disk = if (session != null) diskFile(config) else prepareDisk(config)
+            // Once Windows starts from its disk the install disc is dead weight.
+            iso = config.medium?.takeIf { if (session != null) session.medium else !(config.installed && it.windows) }?.let(::openMedium)
+            withMedium = iso != null
+            val answer = if (session != null) File(home, ANSWER).takeIf { config.medium?.windows == true } else answerIso(config)
             val resolv = File(home, "resolv.conf")
             dns = followDns(resolv)
             listOf(QemuCommand.QMP_SOCKET, QemuCommand.VNC_SOCKET).forEach { File(home, it).delete() }
@@ -93,21 +123,67 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 qemu = binary("libqemu-system.so"), dataDir = File(context.filesDir, "qemu").path,
                 firmwareCode = firmware.path, firmwareVars = vars.path, disk = disk.path,
                 iso = iso?.let { "/dev/fdset/1" }, isoFd = iso?.fd, answerIso = answer?.path,
-                serialLog = serial.path, kvm = config.accel == Accel.AUTO && kvmUsable(),
+                serialLog = serial.path, kvm = config.accel == Accel.AUTO && kvmUsable(), resume = session != null,
             ))
-            mutable.value = VmState.Booting
+            mutable.value = if (session != null) VmState.Preparing(R.string.step_resume) else VmState.Booting
             val code = launch(argv, iso?.fd ?: -1, resolv)
+            if (resuming != null && mutable.value !is VmState.Stopping) return false
             finish(code)
-        } catch (e: Exception) {
-            Log.e(TAG, "VM failed", e)
-            log.appendText("\n${e.stackTraceToString()}")
-            mutable.value = VmState.Failed(e.message ?: e.javaClass.simpleName)
+            return true
         } finally {
             qmp?.close(); qmp = null
             pid = 0
             active = null
             runCatching { iso?.close() }
             dns?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
+        }
+    }
+
+    // --- saved sessions ------------------------------------------------------------------------
+
+    private fun session(): Session? {
+        val session = runCatching { Json.decodeFromString<Session>(sessionFile.readText()) }.getOrNull() ?: return null
+        val fits = session.build == BuildConfig.VERSION_CODE && sessionState.exists() && diskFile(session.config).exists() &&
+            session.kvm == (session.config.accel == Accel.AUTO && kvmUsable())
+        return if (fits) session else { discardSession(); null }
+    }
+
+    /** Forget the saved session; the next start boots from the disk. */
+    fun discardSession() {
+        sessionFile.delete()
+        sessionState.delete()
+        savedFlow.value = false
+    }
+
+    private fun resume(client: QmpClient) {
+        SavedState.load(client, sessionState.path)
+        // From here the disk moves on, and the saved memory must never meet it again.
+        discardSession()
+        resuming = null
+        client.execute("cont")
+        mutable.value = VmState.Running
+    }
+
+    /** Store the session and end the machine; the next start continues where it stopped. */
+    fun saveAndClose() = command { client ->
+        val config = active ?: return@command
+        val before = mutable.value
+        if (before != VmState.Running && before != VmState.Paused || !mutable.compareAndSet(before, VmState.Saving)) return@command
+        try {
+            if (StatFs(home.path).availableBytes < (config.ramMb.toLong() shl 20) + SAVE_MARGIN) throw IOException(context.getString(R.string.error_save_space, config.ramMb / 1024 + 1))
+            client.execute("stop")
+            SavedState.save(client, sessionState.path)
+            val next = File(home, "session.new")
+            next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), BuildConfig.VERSION_CODE)))
+            if (!next.renameTo(sessionFile)) throw IOException("rename ${next.name}")
+            savedFlow.value = true
+            runCatching { client.execute("quit") }
+        } catch (e: IOException) {
+            Log.w(TAG, "save", e)
+            discardSession()
+            problemFlow.value = context.getString(R.string.error_save, e.message)
+            runCatching { client.execute("cont") }
+            mutable.compareAndSet(VmState.Saving, VmState.Running)
         }
     }
 
@@ -131,6 +207,13 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         try {
             val socket = connect(File(home, QemuCommand.QMP_SOCKET), 30_000)
             qmp = QmpClient(socket.inputStream, socket.outputStream, ::onEvent)
+            if (resuming != null) try {
+                resume(qmp!!)
+            } catch (e: IOException) {
+                log.appendText("\nThe saved session could not be continued: ${e.message}\n")
+                Native.signal(pid, Native.SIGKILL)
+                return
+            }
             mutable.compareAndSet(VmState.Booting, VmState.Running)
             followFirmware()
         } catch (_: InterruptedException) {
@@ -143,7 +226,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         when (event) {
             "STOP" -> mutable.compareAndSet(VmState.Running, VmState.Paused)
             "RESUME" -> mutable.compareAndSet(VmState.Paused, VmState.Running)
-            "SHUTDOWN" -> if (mutable.value.alive) mutable.value = VmState.Stopping
+            "SHUTDOWN" -> if (mutable.value.alive && mutable.value != VmState.Saving) mutable.value = VmState.Stopping
         }
     }
 
@@ -171,7 +254,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     }
 
     private fun finish(code: Int) {
-        val wanted = mutable.value is VmState.Stopping
+        val wanted = mutable.value is VmState.Stopping || mutable.value is VmState.Saving && savedFlow.value
         log.appendText("\nQEMU ended with code $code\n")
         mutable.value = if (code == 0 || wanted) VmState.Off else VmState.Failed(describe(code))
     }
@@ -278,6 +361,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
 
     fun deleteDisk() {
         if (state.value.alive) return
+        discardSession()
         diskFile(settings.config.value).delete()
         vars.delete()
         settings.update { it.copy(installed = false) }
@@ -303,7 +387,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             writer.add("drivers/$driver/$name", context.assets.open("drivers/$driver/$name").use { it.readBytes() })
         }
         writer.add("drivers/license.txt", context.assets.open("drivers/LICENSE.txt").use { it.readBytes() })
-        return File(home, "answer.iso").also { f -> f.outputStream().buffered().use(writer::write) }
+        return File(home, ANSWER).also { f -> f.outputStream().buffered().use(writer::write) }
     }
 
     private val connectivity get() = context.getSystemService(ConnectivityManager::class.java)
@@ -339,6 +423,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
 
     companion object {
         private const val TAG = "AndWindow"
+        private const val ANSWER = "answer.iso"
+        private const val SAVE_MARGIN = 512L shl 20
         private const val FLASH_SIZE = 64L shl 20
         private const val MIN_FREE = 2L shl 30
         private const val KEY_PRESS_SECONDS = 30L
