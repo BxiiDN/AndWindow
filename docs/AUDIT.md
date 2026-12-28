@@ -37,7 +37,7 @@ Every row was run on the code of this release. CI repeats the ones marked CI on 
 |---|---|---|
 | Logic, protocol clients, downloads, answer file, phone check, every screen as a picture | PC, CI | Passed |
 | Firmware starts, picture arrives, touch, pause and resume inside the app's sandbox | Android 15 emulator, x86_64, CI | Passed |
-| Linux boots from a disc in the app, takes typing, is saved, continues in a new process and still takes typing | Android 15 emulator, x86_64, CI | Passed. Continuing took 0.25 s with 2 GB of guest memory. |
+| Linux boots from a disc in the app, takes typing, is saved, continues in a new process and still takes typing | Android 15 emulator, x86_64, CI | Passed. Continuing took 0.25 s and 0.50 s in two runs, with 2 GB of guest memory. Earlier runs failed at random because the test mistook the blinking cursor for a change; that is fixed. |
 | The shrunk release build opens without crashing | Android 15 emulator, x86_64, CI | Passed. It is signed with a throwaway key and built for x86_64, so it is not the same file as the published APK. |
 | The ARM64 emulator that phones get boots the firmware and Linux to a login | ARM server with Android's linker, CI | Passed |
 | A damaged saved session is refused, not continued | PC | Passed |
