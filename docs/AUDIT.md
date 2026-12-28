@@ -53,6 +53,7 @@ Unless a row says otherwise, it was run on the code of this release. CI repeats 
 | The shrunk release build opens without crashing | Android 15 emulator, x86_64, CI | Passed. It is signed with a throwaway key and built for x86_64, so it is not the same file as the published APK. |
 | The ARM64 emulator that phones get boots the firmware and Linux to a login | ARM server with Android's linker, CI | Passed |
 | Windows 11 ARM 25H2 installs from the disc to the desktop without a single question | PC, this release's QEMU, command line and answer file (4 GB, 4 cores) | Passed, in 130 minutes: 59 to copy, 54 to set up devices, 3 until the first setup screen, 14 more to the desktop. The launcher's percentages come from this recording. The computer did other work at the same time. Afterwards the network was connected and Start opened by touch. The first shutdown took several minutes because Windows finished its updates. |
+| An installation carries on after the machine was killed halfway | PC, standard QEMU 8.2, an earlier version of the answer file | Passed |
 | An installation that was cut short while copying starts over on an empty disk, and a disk that starts is left alone | Android 15 emulator, x86_64, CI | Passed, with stand-ins for Windows |
 | Answering No to Setup's question about an upgrade | PC, this release's QEMU | Passed: the installation started again without further questions |
 | The launcher shows the installation, stays through both restarts, calls the user back with a notification and then opens the machine's screen; a disc that did not start is tried again | Android 15 emulator, x86_64, CI | Passed, with Linux on the virtual disk standing in for Windows |
@@ -63,7 +64,7 @@ Unless a row says otherwise, it was run on the code of this release. CI repeats 
 
 ## What was not tested
 
-- **A physical phone.** Nothing here has run on one. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown.
+- **A physical device.** A user's screenshot shows Windows Setup running on theirs; none of these tests ran on one, and nobody has yet reported reaching the desktop. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown.
 - **Windows inside the app itself.** Windows was installed and ran on the app's QEMU and command line on a PC, not through the app on Android. The moment at which the launcher opens Windows was checked against the recording, not seen in the app; with other settings or another edition it may come a little early or late. Sound in Windows was not listened to; Windows only reported its audio device as working.
 - **The Windows start-up tuning.** The settings are in place, but nobody measured how much they save.
 - **Hardware virtualisation (KVM).** The code path exists, but no device with it was available.
