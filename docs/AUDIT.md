@@ -1,4 +1,4 @@
-# Audit of version 0.2.0
+# Audit of version 0.2.1
 
 A self-audit, done by the author (Claude, an AI, at the repository owner's request) before the first release and brought up to date for this one. It is not an independent third-party review.
 
@@ -37,6 +37,10 @@ Found while the installation moved into the launcher (0.2.0):
 - The first plan was to open Windows' screen at its second start from the disk. A recorded installation showed "Installing 80%" there, so the launcher now waits for the first setup screen, which gives itself away by a burst of reading.
 - When the virtual disk had to be made anew, for example after choosing another storage, the machine still started as if Windows were on it, without the installation disc.
 
+Reported by the first user on a real device (0.2.1):
+
+- After an installation was cut short, Windows Setup found the remains and stopped at a question about an upgrade, which the launcher hid. Reproduced on a PC by killing the machine while it copied. The app now starts over on an empty disk. It only empties a disk that it made itself, that nothing has ever started from, and that the firmware has just passed over. Disks made by 0.2.0 or earlier do not carry that mark: there the question still appears, and the answer is No.
+
 ## What was tested
 
 Unless a row says otherwise, it was run on the code of this release. CI repeats the ones marked CI on every push.
@@ -49,7 +53,8 @@ Unless a row says otherwise, it was run on the code of this release. CI repeats 
 | The shrunk release build opens without crashing | Android 15 emulator, x86_64, CI | Passed. It is signed with a throwaway key and built for x86_64, so it is not the same file as the published APK. |
 | The ARM64 emulator that phones get boots the firmware and Linux to a login | ARM server with Android's linker, CI | Passed |
 | Windows 11 ARM 25H2 installs from the disc to the desktop without a single question | PC, this release's QEMU, command line and answer file (4 GB, 4 cores) | Passed, in 130 minutes: 59 to copy, 54 to set up devices, 3 until the first setup screen, 14 more to the desktop. The launcher's percentages come from this recording. The computer did other work at the same time. Afterwards the network was connected and Start opened by touch. The first shutdown took several minutes because Windows finished its updates. |
-| An installation carries on after the machine was killed halfway | PC, standard QEMU 8.2, an earlier version of the answer file | Passed |
+| An installation that was cut short while copying starts over on an empty disk, and a disk that starts is left alone | Android 15 emulator, x86_64, CI | Passed, with stand-ins for Windows |
+| Answering No to Setup's question about an upgrade | PC, this release's QEMU | Passed: the installation started again without further questions |
 | The launcher shows the installation, stays through both restarts, calls the user back with a notification and then opens the machine's screen; a disc that did not start is tried again | Android 15 emulator, x86_64, CI | Passed, with Linux on the virtual disk standing in for Windows |
 | Windows runs on the QEMU of 0.1.0, which is unchanged, with the app's own command line (4 GB, 4 cores, 1560×720) | PC, x86_64 build with Android's linker | Passed: screen, keyboard, mouse, network (Edge loaded a page), one-finger tap, two-finger pinch, the power button, which shut Windows down in 34 to 50 s, and a changed display size |
 | Starting Windows: full start against continuing a saved session | The same PC | 215 to 229 s to the taskbar in five full starts; **0.7 and 1.0 s** to continue, with touch still working. Saving took about 2 s and up to 4.2 GB. A phone will be slower at both. |
