@@ -38,6 +38,22 @@ class DeviceCheckTest {
         assertEquals("/sd", DeviceCheck.assess(flagship.copy(volume = "/sd"), VmConfig()).recommended.volume)
     }
 
+    @Test fun anEightGigabyteTabletKeepsRoomForAndroid() {
+        // A Snapdragon 870 tablet on which Android closed Windows with 3.5 GB.
+        val tablet = flagship.copy(ramMb = 7300, maxRamMb = 5120, coreKhz = List(4) { 1804800 } + List(3) { 2419200 } + 3187200, screenWidth = 2880, screenHeight = 1800)
+        val c = DeviceCheck.assess(tablet, VmConfig()).recommended
+        assertEquals(listOf(3072, 4, 1152, 720, 512), listOf(c.ramMb, c.cpuCores, c.width, c.height, c.tbCacheMb))
+        assertEquals("a smaller one has nothing left to give", 2560, DeviceCheck.assess(tablet.copy(ramMb = 5600), VmConfig()).recommended.ramMb)
+    }
+
+    @Test fun theEndIsExplained() {
+        fun ending(reason: Int, status: Int = 0, at: Long = 200) = Endings.of(ExitNote(at, reason, status, ""), 100)
+        assertEquals(Ending.MEMORY, ending(3)); assertEquals("killed without a reason", Ending.MEMORY, ending(2, 9))
+        assertEquals("cleaned up by the vendor", Ending.SYSTEM, ending(13)); assertEquals("swiped away", Ending.SYSTEM, ending(10))
+        assertEquals("a crash", Ending.UNKNOWN, ending(5)); assertEquals(Ending.UNKNOWN, ending(2, 11))
+        assertEquals("a note from before this run", Ending.UNKNOWN, ending(3, at = 99)); assertEquals(Ending.UNKNOWN, Endings.of(null, 100))
+    }
+
     @Test fun recommendationIsAlwaysValid() {
         for (ram in listOf(1000, 3700, 7400, 15300, 23000)) for (cores in listOf(1, 4, 8, 12)) {
             val c = DeviceCheck.assess(flagship.copy(ramMb = ram, maxRamMb = maxOf(2048, ram * 3 / 4 / 512 * 512), cores = cores, coreKhz = emptyList(), screenWidth = 0, screenHeight = 0), VmConfig()).recommended

@@ -37,7 +37,11 @@ class VmService : Service() {
         if (intent?.action == ACTION_SAVE) { engine.saveAndClose(); return START_NOT_STICKY }
         // Android ended the app and now brings the service back, without an intent.
         val unasked = intent == null || intent.action == ACTION_CARRY_ON
-        if (unasked && !running && !engine.interrupted) { stopSelf(); return START_NOT_STICKY }
+        if (unasked && !running && !engine.interrupted) {
+            if (engine.cut.value != null) getSystemService(NotificationManager::class.java).notify(READY, note(R.string.notification_closed, R.string.notification_closed_text))
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         val notifications = getSystemService(NotificationManager::class.java)
         try {

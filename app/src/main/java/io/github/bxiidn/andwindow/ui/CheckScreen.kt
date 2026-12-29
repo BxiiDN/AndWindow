@@ -48,6 +48,15 @@ private val Grade.color get() = when (this) {
 }
 private val Grade.bars get() = 3 - ordinal
 
+/** What keeps Android, and Xiaomi's own housekeeping on top of it, from ending the app. */
+class KeepRunning(
+    val batterySaved: Boolean = false,
+    val xiaomi: Boolean = false,
+    val battery: () -> Unit = {},
+    val autostart: () -> Unit = {},
+    val vendorBattery: () -> Unit = {},
+)
+
 /** Signal bars: readable without telling colours apart. */
 @Composable
 private fun Bars(grade: Grade, modifier: Modifier = Modifier) = Canvas(modifier) {
@@ -88,7 +97,7 @@ fun CheckCard(report: DeviceReport, applied: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun CheckScreen(report: DeviceReport, config: VmConfig, running: Boolean, onApply: () -> Unit, onBack: () -> Unit) =
+fun CheckScreen(report: DeviceReport, config: VmConfig, running: Boolean, onApply: () -> Unit, onBack: () -> Unit, keep: KeepRunning = KeepRunning()) =
     Page(stringResource(R.string.check_title), onBack) {
         val r = report.recommended
         Column(
@@ -126,6 +135,21 @@ fun CheckScreen(report: DeviceReport, config: VmConfig, running: Boolean, onAppl
                 Text(stringResource(R.string.check_applied), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = Room.Leaf)
             } else Cta(stringResource(R.string.check_apply), Modifier.fillMaxWidth(), onClick = onApply)
             if (running) Text(stringResource(R.string.restart_note), style = MaterialTheme.typography.bodyMedium, color = Room.Mist)
+        }
+        Section(stringResource(R.string.keep_title)) {
+            if (keep.batterySaved) Notice(stringResource(R.string.keep_ask), stringResource(R.string.install_battery_allow), keep.battery)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Check, null, Modifier.size(22.dp), tint = Room.Leaf)
+                Text(stringResource(R.string.keep_done), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge, color = Room.Leaf)
+            }
+            if (keep.xiaomi) {
+                Text(stringResource(R.string.keep_xiaomi), style = MaterialTheme.typography.bodyLarge, color = Room.Cream)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuietButton(stringResource(R.string.keep_autostart), Modifier.weight(1f), onClick = keep.autostart)
+                    QuietButton(stringResource(R.string.keep_battery), Modifier.weight(1f), onClick = keep.vendorBattery)
+                }
+            }
+            Text(stringResource(R.string.keep_save), style = MaterialTheme.typography.bodyLarge, color = Room.Cream)
         }
         Section(stringResource(R.string.check_found)) { for (f in report.findings) Detail(f, report) }
         Section(stringResource(R.string.check_tips)) {

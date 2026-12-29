@@ -93,9 +93,24 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** An installation was cut off by something other than the user, and may go on without asking. */
     val interrupted get() = !mutable.value.alive && unfinished.exists() && retried() < UNASKED_RETRIES
 
+    /** There while the machine runs, so finding it when the app starts means that the app was killed. Holds since when. */
+    private val alive = File(home, "alive")
+    private val cutFlow = MutableStateFlow<Ending?>(null)
+    /** The app was killed while Windows was in use; null once the machine is started again. */
+    val cut: StateFlow<Ending?> = cutFlow.asStateFlow()
+
     init {
         // Left behind when Android ended the app in the middle of saving.
         if (!sessionFile.exists()) sessionState.delete()
+        if (alive.exists()) runCatching {
+            val note = Endings.last(context)
+            val ending = Endings.of(note, alive.readText().toLong())
+            // The log of that run is still here, and the vendor's own words say more than ours.
+            log.appendText("\nThe app was ended while the machine ran: $ending, $note\n")
+            // An installation goes on by itself and tells the user in its own way.
+            if (!unfinished.exists()) cutFlow.value = ending
+        }
+        alive.delete()
     }
 
     @Volatile private var pid = 0
@@ -130,6 +145,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         try {
             home.mkdirs()
             log.writeText("")
+            cutFlow.value = null
+            alive.writeText("${System.currentTimeMillis()}")
             unaskedRuns = if (unasked) retried() + 1 else 0
             began = System.nanoTime()
             run(session())
@@ -145,6 +162,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             Log.e(TAG, "VM failed", e)
             log.appendText("\n${e.stackTraceToString()}")
             mutable.value = VmState.Failed(e.message ?: e.javaClass.simpleName)
+        } finally {
+            alive.delete()
         }
     }
 

@@ -168,7 +168,7 @@
     <string name="found_no_atomics">An older design without atomic instructions, which slows Windows down a lot.</string>
     <string name="found_cores">Fast cores</string>
     <string name="found_cores_about">%1$d of %2$d are fast enough to help. Slow cores would hold Windows up.</string>
-    <string name="found_memory">%1$s GB in total. Windows gets about half.</string>
+    <string name="found_memory">%1$s GB in total, shared by Android and Windows.</string>
     <string name="found_storage">%1$s free. The ISO and Windows need about 28 GB together.</string>
     <string name="found_gpu">Supports OpenGL ES 3, used to draw the Windows screen.</string>
     <string name="found_no_gpu">No OpenGL ES 3; the processor draws the screen instead.</string>
@@ -208,4 +208,17 @@
     <string name="repair_window">1. Open the command window</string>
     <string name="repair_run">2. Run the repair</string>
     <string name="install_done">Windows is ready. It is still installing its drivers; let the black window finish.</string>
+    <string name="cut_memory">Android ran out of memory and closed Windows. Close other apps before you start it, and save before you switch to a big one.</string>
+    <string name="cut_system">The system closed the app and Windows with it. Allow it to run in the background.</string>
+    <string name="cut_unknown">Windows ended without shutting down, for example because the phone restarted.</string>
+    <string name="cut_action">What helps</string>
+    <string name="notification_closed">Windows was closed</string>
+    <string name="notification_closed_text">Tap to see why.</string>
+    <string name="keep_title">Keep Windows running</string>
+    <string name="keep_done">Android does not stop the app to save battery.</string>
+    <string name="keep_xiaomi">Xiaomi closes apps on its own. Turn on Autostart for WinAdroid, and set its battery saver to No restrictions. In the list of recent apps, hold WinAdroid and tap the lock.</string>
+    <string name="keep_autostart">Autostart</string>
+    <string name="keep_battery">Battery saver</string>
+    <string name="keep_save">Before you open a big app or put the tablet away, use “Save and close”. Nothing is lost then, whatever Android does.</string>
+    <string name="keep_ask">Android may close the app to save battery.</string>
 </resources>

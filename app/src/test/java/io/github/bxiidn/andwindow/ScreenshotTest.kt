@@ -67,6 +67,10 @@ class ScreenshotTest {
     @Test fun homeInstallingIndonesian() = home("home-installing-in", "in-$phone", HomeState(installing(Setup.COPYING), VmState.Running, install = InstallProgress(Setup.COPYING, 42, 72), batterySaved = true))
     @Test fun homeInstallingWide() = home("home-installing-wide", "in-$wide", HomeState(installing(Setup.PREPARING), VmState.Running, install = InstallProgress(Setup.PREPARING, 86, 190)))
     @Test fun homeInstallingStuck() = home("home-installing-stuck", "in-w320dp-h1000dp-port-xhdpi", HomeState(installing(Setup.COPYING), VmState.Running, install = InstallProgress(Setup.COPYING, 12, 60, 34)))
+    private val tablet = facts.copy(name = "Xiaomi tablet", chip = "SM8250", ramMb = 7300, maxRamMb = 5120, coreKhz = List(4) { 1804800 } + List(3) { 2419200 } + 3187200, screenWidth = 2880, screenHeight = 1800)
+    @Test fun homeCut() = home("home-cut-in", "in-$wide", HomeState(VmConfig(medium = medium, installed = true), diskUsed = 19_000_000_000, cut = Ending.MEMORY))
+    @Test fun checkXiaomi() = shoot("check-xiaomi-in", "in-w960dp-h1500dp-land-xhdpi") { CheckScreen(DeviceCheck.assess(tablet, VmConfig()), VmConfig(ramMb = 3584), false, {}, {}, KeepRunning(true, true)) }
+    @Test fun checkXiaomiNarrow() = shoot("check-xiaomi", "en-w360dp-h2100dp-port-xhdpi") { CheckScreen(DeviceCheck.assess(tablet, VmConfig()), VmConfig(ramMb = 3584), false, {}, {}, KeepRunning(false, true)) }
     @Test fun check() = shoot("check-in", "in-w412dp-h1750dp-port-xhdpi") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
     @Test fun checkEnglish() = shoot("check", "en-$phone") { CheckScreen(DeviceCheck.assess(facts, VmConfig()), VmConfig(), false, {}, {}) }
 

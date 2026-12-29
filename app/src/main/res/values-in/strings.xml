@@ -167,7 +167,7 @@
     <string name="found_no_atomics">Rancangan lama tanpa instruksi atomik, sehingga Windows jauh lebih lambat.</string>
     <string name="found_cores">Core cepat</string>
     <string name="found_cores_about">%1$d dari %2$d cukup cepat untuk membantu. Core lambat justru menahan Windows.</string>
-    <string name="found_memory">Total %1$s GB. Windows mendapat sekitar separuhnya.</string>
+    <string name="found_memory">Total %1$s GB, dibagi untuk Android dan Windows.</string>
     <string name="found_storage">Kosong %1$s. ISO dan Windows butuh sekitar 28 GB.</string>
     <string name="found_gpu">Mendukung OpenGL ES 3 untuk menggambar layar Windows.</string>
     <string name="found_no_gpu">Tanpa OpenGL ES 3; layar digambar oleh prosesor.</string>
@@ -207,4 +207,17 @@
     <string name="repair_window">1. Buka jendela perintah</string>
     <string name="repair_run">2. Jalankan perbaikan</string>
     <string name="install_done">Windows sudah siap. Driver masih dipasang; biarkan jendela hitamnya selesai.</string>
+    <string name="cut_memory">Android kehabisan memori dan menutup Windows. Tutup aplikasi lain sebelum menyalakannya, dan simpan dulu sebelum membuka aplikasi besar.</string>
+    <string name="cut_system">Sistem menutup aplikasi ini beserta Windows. Izinkan aplikasi berjalan di latar belakang.</string>
+    <string name="cut_unknown">Windows berhenti tanpa dimatikan, misalnya karena ponsel dimulai ulang.</string>
+    <string name="cut_action">Cara mengatasi</string>
+    <string name="notification_closed">Windows tertutup</string>
+    <string name="notification_closed_text">Ketuk untuk melihat sebabnya.</string>
+    <string name="keep_title">Agar Windows tidak tertutup</string>
+    <string name="keep_done">Android tidak menghentikan aplikasi ini demi menghemat baterai.</string>
+    <string name="keep_xiaomi">Xiaomi menutup aplikasi dengan caranya sendiri. Nyalakan Mulai otomatis untuk WinAdroid, dan atur penghemat baterainya ke Tidak ada pembatasan. Di daftar aplikasi terbaru, tahan WinAdroid lalu ketuk gemboknya.</string>
+    <string name="keep_autostart">Mulai otomatis</string>
+    <string name="keep_battery">Penghemat baterai</string>
+    <string name="keep_save">Sebelum membuka aplikasi besar atau menyimpan perangkat, pakai “Simpan”. Dengan begitu tidak ada yang hilang, apa pun yang dilakukan Android.</string>
+    <string name="keep_ask">Android bisa menutup aplikasi ini demi menghemat baterai.</string>
 </resources>

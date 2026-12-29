@@ -1,4 +1,4 @@
-# Audit of version 0.2.2
+# Audit of version 0.2.3
 
 A self-audit, done by the author (Claude, an AI, at the repository owner's request) before the first release and brought up to date for this one. It is not an independent third-party review.
 
@@ -50,6 +50,13 @@ Found after that report (0.2.2):
 - Windows would have asked for a new password after 42 days, although the account has none. Passwords no longer expire.
 - The display was allowed to turn itself off while the first sign-in installed the drivers, which looked like a machine that hangs. Seen on a PC; a key press brought it back.
 
+Reported from the first tablet that reached the desktop (0.2.3), a Snapdragon 870 with 8 GB of memory:
+
+- A tap on the black window that installs the drivers selects text in it, and Windows holds the program for as long as that lasts. New installations turn this selection off before the drivers come.
+- The phone check gave Windows 3.5 GB there. With QEMU's own needs that leaves too little for Android, which is a likely reason why the installation was cut short twice. Phones of that size now get 3 GB.
+- When the app was killed while Windows was in use, it said nothing about it. It now reads Android's own note about the end, says whether memory or the system's housekeeping was the reason, and keeps the note in the log.
+- The battery exemption was offered during the installation only. The phone check now always shows it, and on Xiaomi devices leads to the two switches that vendor adds.
+
 ## What was tested
 
 Unless a row says otherwise, it was run on the code of this release. CI repeats the ones marked CI on every push.
@@ -77,7 +84,7 @@ Unless a row says otherwise, it was run on the code of this release. CI repeats 
 
 ## What was not tested
 
-- **A physical device.** A user's screenshot shows Windows Setup running on theirs; none of these tests ran on one, and nobody has yet reported reaching the desktop. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown.
+- **A physical device.** One user reached the Windows desktop on theirs, a Snapdragon 870 tablet with 8 GB, and sent photos of it; the drivers were then installed by hand. None of these tests ran on a device. Speed, heat, touch feel, sound playback and how eagerly a vendor's Android ends the app are unknown, and so is whether the shortcuts to Xiaomi's own pages open on every version. If one does not, the app's own settings page opens instead.
 - **Going back to a kept state with Windows on the disk.** That was tested with Linux only.
 - **Windows inside the app itself.** Windows was installed and ran on the app's QEMU and command line on a PC, not through the app on Android. The moment at which the launcher opens Windows was checked against the recording, not seen in the app; with other settings or another edition it may come a little early or late. Sound in Windows was not listened to; Windows only reported its audio device as working.
 - **The Windows start-up tuning.** The settings are in place, but nobody measured how much they save.

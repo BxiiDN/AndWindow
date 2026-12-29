@@ -99,6 +99,13 @@ class MainActivity : ComponentActivity() {
         val power = remember { getSystemService(PowerManager::class.java) }
         var batterySaved by remember { mutableStateOf(!power.isIgnoringBatteryOptimizations(packageName)) }
         val askBattery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { batterySaved = !power.isIgnoringBatteryOptimizations(packageName) }
+        fun battery() {
+            @SuppressLint("BatteryLife") // hours of work with the screen off are what the exemption is for
+            val ask = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            // Some vendors removed the question but kept the list.
+            runCatching { askBattery.launch(ask) }.recoverCatching { askBattery.launch(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+        val cut by app.engine.cut.collectAsStateWithLifecycle()
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         fun notifications() { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
         // Setup needs no one to watch it, so the launcher stays and tells how far it is.
@@ -138,7 +145,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(route != Route.HOME) { route = if (route == Route.WEB) Route.CATALOG else if (route == Route.LOG) Route.SETTINGS else Route.HOME }
         when (route) {
             Route.HOME -> HomeScreen(
-                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, install, moving = !vm.alive, batterySaved = batterySaved),
+                HomeState(config, vm, downloads.values.firstOrNull { it.phase == DownloadState.Phase.RUNNING || it.phase == DownloadState.Phase.VERIFYING }, diskUsed, device.maxRamMb, device.cores, kvm, saved, report, install, moving = !vm.alive, batterySaved = batterySaved, cut = cut),
                 HomeActions(
                     primary = {
                         when {
@@ -156,12 +163,7 @@ class MainActivity : ComponentActivity() {
                     }, check = { route = Route.CHECK },
                     tile = { tile = it }, catalog = { route = Route.CATALOG }, settings = { route = Route.SETTINGS }, log = { route = Route.LOG },
                     touch = { v -> change { it.copy(touchMode = v) } }, gpu = { v -> change { it.copy(gpuRender = v) } },
-                    battery = {
-                        @SuppressLint("BatteryLife") // hours of work with the screen off are what the exemption is for
-                        val ask = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-                        // Some vendors removed the question but kept the list.
-                        runCatching { askBattery.launch(ask) }.recoverCatching { askBattery.launch(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                    },
+                    battery = ::battery,
                 ),
             )
             Route.CATALOG -> CatalogScreen(catalog.entries, downloads.values.sortedBy { it.job.name }, config.medium, CatalogActions(
@@ -182,7 +184,13 @@ class MainActivity : ComponentActivity() {
                     route = Route.CATALOG
                 }, onBack = { route = Route.CATALOG })
             }
-            Route.CHECK -> report?.let { r -> CheckScreen(r, config, vm.alive, onApply = { change { r.recommended.copy(installed = it.installed, medium = it.medium) } }, onBack = { route = Route.HOME }) }
+            Route.CHECK -> report?.let { r -> CheckScreen(r, config, vm.alive, onApply = { change { r.recommended.copy(installed = it.installed, medium = it.medium) } }, onBack = { route = Route.HOME },
+                keep = KeepRunning(batterySaved, Build.MANUFACTURER.equals("xiaomi", true), ::battery,
+                    autostart = { vendorPage(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")) },
+                    vendorBattery = {
+                        vendorPage(Intent().setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+                            .putExtra("package_name", packageName).putExtra("package_label", getString(R.string.app_name)))
+                    })) }
             Route.SETTINGS -> SettingsScreen(config, device, vm.alive, saved, change,
                 onDeleteDisk = { app.engine.deleteDisk(); route = Route.HOME }, onLog = { route = Route.LOG }, onCheck = { route = Route.CHECK },
                 onSource = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))) }, onBack = { route = Route.HOME })
@@ -255,6 +263,11 @@ class MainActivity : ComponentActivity() {
             Settings.deviceRamMb(this), Settings.maxRamMb(this), Runtime.getRuntime().availableProcessors(), app.engine.volumes(),
             (app.engine.virtualSize(app.engine.diskFile(app.settings.config.value)) shr 30).toInt(), metrics.widthPixels, metrics.heightPixels, kvm,
         )
+    }
+
+    /** Xiaomi documents none of these pages and moves them now and then; the app's own page leads to the same switches. */
+    private fun vendorPage(page: Intent) {
+        runCatching { startActivity(page) }.recoverCatching { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
 
     private fun document(uri: Uri): Medium {

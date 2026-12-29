@@ -48,7 +48,7 @@ object DeviceCheck {
             Finding(Topic.MEMORY, when {
                 f.ramMb < 3500 || f.lowRam -> Grade.BLOCKED
                 f.ramMb < 5500 -> Grade.POOR
-                f.ramMb < 10500 -> Grade.FAIR
+                f.ramMb < ROOMY_MB -> Grade.FAIR
                 else -> Grade.GOOD
             }),
             Finding(Topic.STORAGE, needed(hasDisk, hasMedium).let { need ->
@@ -79,8 +79,9 @@ object DeviceCheck {
     fun needed(hasDisk: Boolean, hasMedium: Boolean): Long = if (hasDisk) 4 * GB else 20 * GB + if (hasMedium) 0 else 8 * GB
 
     private fun recommend(f: DeviceFacts, fast: Int, current: VmConfig, hasDisk: Boolean): VmConfig {
-        // Half the memory: less makes Windows swap, more makes Android close the machine.
-        val ram = (f.ramMb / 2 / 512 * 512).coerceIn(VmConfig.MIN_RAM_MB, 8192).coerceAtMost(f.maxRamMb)
+        // Half the memory: less makes Windows swap, more makes Android close the machine. An 8 GB phone sits on the edge:
+        // with half gone Android closed Windows on one, and Windows still runs well with 512 MB less.
+        val ram = (f.ramMb / 2 / 512 * 512 - if (f.ramMb in 7000 until ROOMY_MB) 512 else 0).coerceIn(VmConfig.MIN_RAM_MB, 8192).coerceAtMost(f.maxRamMb)
         val long = maxOf(f.screenWidth, f.screenHeight)
         val short = minOf(f.screenWidth, f.screenHeight).coerceAtLeast(1)
         val width = (720f * long / short / 8).roundToInt() * 8
@@ -93,10 +94,11 @@ object DeviceCheck {
             gpuRender = f.gles3,
             cpuModel = CpuModel.BALANCED,
             accel = Accel.AUTO,
-            tbCacheMb = if (f.ramMb >= 10500) 1024 else if (f.ramMb >= 7000) 512 else 256,
+            tbCacheMb = if (f.ramMb >= ROOMY_MB) 1024 else if (f.ramMb >= 7000) 512 else 256,
             tuneWindows = true, autoInstall = true,
         ).sanitized()
     }
 
+    private const val ROOMY_MB = 10500
     private const val GB = 1_000_000_000L
 }

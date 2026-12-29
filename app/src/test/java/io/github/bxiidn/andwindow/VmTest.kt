@@ -86,6 +86,7 @@ class VmTest {
             assertFalse(xml.contains("{{"))
             assertEquals(tune, xml.contains("""reg add HKLM\SYSTEM\CurrentControlSet\Services\SysMain /v Start /t REG_DWORD /d 4 /f""")); assertTrue(xml.contains("/d 4294967295 /f"))
             assertEquals(tune, xml.contains("cmd /c bcdedit /set {default}")); assertFalse("nothing left to fill in", xml.contains("{{"))
+            assertTrue("a tap must not stop the drivers", xml.indexOf("QuickEdit") in 1 until xml.indexOf("pnputil"))
             val orders = Regex("<SynchronousCommand[^>]*><Order>(\\d+)").findAll(xml).map { it.groupValues[1].toInt() }.toList()
             assertEquals((1..orders.size).toList(), orders)
             assertFalse("a failure here would end Setup", Regex("<RunSynchronousCommand.*bcdedit").containsMatchIn(xml))

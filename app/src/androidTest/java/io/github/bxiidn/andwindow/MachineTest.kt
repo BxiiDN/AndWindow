@@ -7,15 +7,19 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.bxiidn.andwindow.display.DisplaySession
 import io.github.bxiidn.andwindow.display.Framebuffer
 import io.github.bxiidn.andwindow.vm.BootWatcher
+import io.github.bxiidn.andwindow.vm.Ending
 import io.github.bxiidn.andwindow.vm.Medium
 import io.github.bxiidn.andwindow.vm.QmpClient
 import io.github.bxiidn.andwindow.vm.Setup
 import io.github.bxiidn.andwindow.vm.TouchMode
 import io.github.bxiidn.andwindow.vm.VmConfig
+import io.github.bxiidn.andwindow.vm.VmEngine
 import io.github.bxiidn.andwindow.vm.VmService
 import io.github.bxiidn.andwindow.vm.VmState
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -88,6 +92,10 @@ class MachineTest {
         waitFor("something on the screen", 120) { lit(session.framebuffer.value!!) > 200 }
         app.engine.touch(listOf(QmpClient.Contact(0, QmpClient.Phase.BEGIN, 100, 100)))
         app.engine.touch(listOf(QmpClient.Contact(0, QmpClient.Phase.END, 100, 100)))
+        // What the app would find if Android killed it now, and then what it finds after an orderly end.
+        val alive = File(app.engine.home, "alive")
+        val since = alive.readText()
+        assertTrue(since, System.currentTimeMillis() - since.toLong() in 0..600_000)
         app.engine.pause(); waitFor("pause", 10) { app.engine.state.value == VmState.Paused }
         app.engine.resume(); waitFor("resume", 10) { app.engine.state.value == VmState.Running }
         shot("firmware")
@@ -241,6 +249,16 @@ class MachineTest {
             waitFor("second try", 240) { BootWatcher.parse(serial.readText()).count { it == BootWatcher.Source.SHELL } >= 2 }
             assertEquals(Setup.COPYING, app.settings.config.value.setup)
         }
+    }
+
+    @Test fun aKilledAppSaysWhy() {
+        val alive = File(app.engine.home.also { it.mkdirs() }, "alive")
+        assertFalse("no trace of a machine that ended well", alive.exists())
+        assertNull(VmEngine(app, app.settings).cut.value)
+        alive.writeText("${System.currentTimeMillis() + 60_000}") // no note of Android's can be younger
+        assertEquals(Ending.UNKNOWN, VmEngine(app, app.settings).cut.value)
+        assertFalse("told once", alive.exists())
+        assertTrue(app.engine.log.readText().contains("The app was ended while the machine ran"))
     }
 
     private companion object {

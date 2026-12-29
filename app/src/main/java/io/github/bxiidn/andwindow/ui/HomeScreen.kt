@@ -57,6 +57,7 @@ import io.github.bxiidn.andwindow.vm.DeviceReport
 import io.github.bxiidn.andwindow.vm.InstallProgress
 import io.github.bxiidn.andwindow.vm.Installation
 import io.github.bxiidn.andwindow.vm.Setup
+import io.github.bxiidn.andwindow.vm.Ending
 import io.github.bxiidn.andwindow.vm.TouchMode
 import io.github.bxiidn.andwindow.vm.VmConfig
 import io.github.bxiidn.andwindow.vm.VmState
@@ -79,6 +80,8 @@ data class HomeState(
     val moving: Boolean = true,
     /** Android may still end the app in the background to save power. */
     val batterySaved: Boolean = false,
+    /** Set when the app was killed while Windows ran, until the next start. */
+    val cut: Ending? = null,
 ) {
     val guest get() = config.medium?.takeIf { !it.windows }?.name ?: "Windows"
     val downloading get() = download?.phase == DownloadState.Phase.RUNNING || download?.phase == DownloadState.Phase.VERIFYING
@@ -160,6 +163,13 @@ private fun Controls(state: HomeState, on: HomeActions) {
             { state.download!!.fraction }, Modifier.fillMaxWidth().padding(top = 10.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
             color = Room.Sun, trackColor = Room.PanelHigh, gapSize = 0.dp, drawStopIndicator = {},
         )
+    }
+    if (!state.vm.alive) state.cut?.let {
+        Notice(stringResource(when (it) {
+            Ending.MEMORY -> R.string.cut_memory
+            Ending.SYSTEM -> R.string.cut_system
+            Ending.UNKNOWN -> R.string.cut_unknown
+        }), stringResource(R.string.cut_action), on.check)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val icon = when {
