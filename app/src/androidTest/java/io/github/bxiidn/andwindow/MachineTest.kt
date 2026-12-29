@@ -212,10 +212,10 @@ class MachineTest {
             val serial = File(app.engine.home, "serial.log")
             waitFor("login after the second start", 420) { serial.readText().split("login:").size > 2 }
             assertTrue("not called too early", !told(R.string.notification_ready))
-            // Windows' first setup screen shows by how much it reads; let Linux do the same.
+            // Windows' desktop shows by what it reads; let Linux do the same.
             assertTrue("the copy is still set aside", File(app.engine.home, "vars.copied").exists())
-            typed("root\n", "dd if=/dev/nvme0n1 of=/dev/null bs=1M count=1200\n")
-            waitFor("through", 180) { app.settings.config.value.setup == Setup.NONE }
+            typed("root\n", "cat /dev/sr0 > /dev/null; dd if=/dev/nvme0n1 of=/dev/null bs=1M count=6000\n")
+            waitFor("through", 420) { app.settings.config.value.setup == Setup.NONE }
             waitFor("the copy is given up", 60) { !File(app.engine.home, "vars.copied").exists() }
             waitFor("a notification calls the user back", 30) { told(R.string.notification_ready) }
             open()

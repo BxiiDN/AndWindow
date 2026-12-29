@@ -65,12 +65,12 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     /** Set while Windows installs by itself. */
     val install: StateFlow<InstallProgress?> = installFlow.asStateFlow()
     private val readyFlow = MutableStateFlow(false)
-    /** The installation is through and Windows goes on at its own screen, where the user belongs now. */
+    /** The installation is through and the desktop is there, where the user belongs now. */
     val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
     fun readySeen() { readyFlow.value = false }
     /** Bytes read and written by the current stage before this QEMU process, and by this process before the stage. */
     @Volatile private var movedBefore = 0L
-    @Volatile private var movedAtStage = 0L
+    @Volatile private var movedAtStage = QmpClient.Moved(0, 0)
     @Volatile private var resuming: Session? = null
     @Volatile private var continued = false
     @Volatile private var resumeError: String? = null
@@ -178,7 +178,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                 else -> {}
             }
             movedBefore = session?.moved ?: 0
-            movedAtStage = 0
+            movedAtStage = QmpClient.Moved(0, 0)
             readyFlow.value = false
             // Once Windows starts from its disk the install disc is dead weight.
             iso = config.medium?.takeIf { if (session != null) session.medium else !(config.installed && it.windows) }?.let(::openMedium)
@@ -274,7 +274,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             // The description comes last, once memory and disk are safely on storage.
             sync(sessionState)
             sync(diskFile(config))
-            val moved = movedBefore + client.moved() - movedAtStage
+            val moved = movedBefore + client.moved().all - movedAtStage.all
             val next = File(home, "session.new")
             next.writeText(Json.encodeToString(Session.serializer(), Session(config, withMedium, config.accel == Accel.AUTO && kvmUsable(), sessionState.length(), moved)))
             sync(next)
@@ -396,7 +396,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     private fun enter(now: Setup) {
         if (now == settings.config.value.setup) return
         movedBefore = 0
-        movedAtStage = moved() ?: 0
+        movedAtStage = moved() ?: QmpClient.Moved(0, 0)
         settings.update { it.copy(setup = now) }
         unaskedRuns = 0 // it got further, so carrying on is worth it
         if (now == Setup.NONE) unfinished.delete() else unfinished.writeText("0")
@@ -416,10 +416,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             next = now + TimeUnit.SECONDS.toNanos(PROGRESS_SECONDS)
             val total = moved() ?: return
             // While paused nothing can happen, and that is no reason to worry anyone.
-            if (total != last || mutable.value != VmState.Running) busy = now
-            last = total
-            val moved = movedBefore + total - movedAtStage
-            if (Installation.through(stage, moved)) return enter(Setup.NONE)
+            if (total.all != last || mutable.value != VmState.Running) busy = now
+            last = total.all
+            val moved = movedBefore + total.all - movedAtStage.all
+            if (Installation.through(stage, moved, total.answers - movedAtStage.answers)) return enter(Setup.NONE)
             installFlow.value = InstallProgress(
                 stage, Installation.percent(stage, moved),
                 TimeUnit.NANOSECONDS.toMinutes(now - began).toInt(), TimeUnit.NANOSECONDS.toMinutes(now - busy).toInt(),

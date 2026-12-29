@@ -52,7 +52,7 @@ fun InstallPanel(progress: InstallProgress, vm: VmState, headline: String, batte
     if (progress.stuck && vm == VmState.Running) Notice(stringResource(R.string.install_stuck, progress.quietMinutes), stringResource(R.string.install_look), on.primary)
     if (batterySaved) Notice(stringResource(R.string.install_battery), stringResource(R.string.install_battery_allow), on.battery)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Room.Panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        val current = if (progress.stage == Setup.COPYING) 0 else 1
+        val current = when (progress.stage) { Setup.COPYING -> 0; Setup.FINISHING -> 2; else -> 1 }
         for ((i, step) in listOf(
             R.string.install_copy to R.string.install_copy_about, R.string.install_prepare to R.string.install_prepare_about, R.string.install_enter to R.string.install_enter_about,
         ).withIndex()) Step(stringResource(step.first), stringResource(step.second), done = i < current, active = i == current)

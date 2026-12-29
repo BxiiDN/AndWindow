@@ -166,14 +166,15 @@ class VmTest {
         assertEquals(listOf(Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.COPYING, Setup.PREPARING, Setup.FINISHING, Setup.NONE, Setup.NONE), seen)
     }
 
-    @Test fun windowsIsOpenedWithItsFirstSetupScreen() {
-        // MiB since the second start from the disk, recorded: still "Installing" at 574, "Just a moment..." by 1216.
-        assertFalse(Installation.through(Setup.FINISHING, 574L shl 20)); assertTrue(Installation.through(Setup.FINISHING, 1216L shl 20))
-        assertFalse("only the last stage ends this way", Installation.through(Setup.PREPARING, 1216L shl 20))
+    @Test fun windowsIsOpenedWithItsDesktop() {
+        // Bytes read from the app's disc since the second start from the disk, recorded.
+        assertFalse("a black screen", Installation.through(Setup.FINISHING, 2300L shl 20, 219136L - 178176)); assertTrue(Installation.through(Setup.FINISHING, 2500L shl 20, 735232L - 178176))
+        assertFalse("only the last stage ends this way", Installation.through(Setup.PREPARING, 2500L shl 20, 735232L))
+        assertTrue("no drivers, no endless wait", Installation.through(Setup.FINISHING, 6000L shl 20, 0))
     }
 
     @Test fun progressOnlyGrowsAndNeverPromisesTheNextStage() {
-        val stages = listOf(Setup.COPYING to 30_000, Setup.PREPARING to 8000, Setup.FINISHING to 2000).map { (s, mb) -> (0..mb step 50).map { Installation.percent(s, it.toLong() shl 20) } }
+        val stages = listOf(Setup.COPYING to 30_000, Setup.PREPARING to 8000, Setup.FINISHING to 5000).map { (s, mb) -> (0..mb step 50).map { Installation.percent(s, it.toLong() shl 20) } }
         val all = stages.flatten()
         assertEquals(0, all.first()); assertEquals(all.sorted(), all); assertEquals(99, all.last())
         assertTrue("a stage ends below where the next begins", stages.zipWithNext().all { (a, b) -> a.last() < b.first() })

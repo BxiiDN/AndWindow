@@ -184,15 +184,15 @@
     <string name="notification_installing">Installing Windows, %1$d%%</string>
     <string name="notification_installing_text">Nothing to do until it is finished.</string>
     <string name="notification_ready">Windows is installed</string>
-    <string name="notification_ready_text">Tap to finish setting it up.</string>
+    <string name="notification_ready_text">Tap to open the desktop.</string>
     <string name="home_installing">Installing %1$s</string>
     <string name="home_saved_install">The installation goes on where it stopped.</string>
     <string name="install_copy">Copy Windows</string>
     <string name="install_copy_about">Onto the virtual disk. This is the longest part.</string>
     <string name="install_prepare">Set up devices</string>
     <string name="install_prepare_about">Windows starts from its own disk and gets to know its hardware.</string>
-    <string name="install_enter">Continue in Windows</string>
-    <string name="install_enter_about">Its screen opens by itself for the last part of the setup.</string>
+    <string name="install_enter">Open the desktop</string>
+    <string name="install_enter_about">Windows opens by itself when it is ready.</string>
     <string name="install_step_done">Done</string>
     <string name="install_look">See screen</string>
     <string name="install_minutes">Running for %1$d min</string>
@@ -207,5 +207,5 @@
     <string name="repair_about">For a new Windows that keeps asking “Why did my PC restart?”. Open the command window first. When it is there, tap it once and run the repair. Windows restarts and opens the desktop; your files stay.</string>
     <string name="repair_window">1. Open the command window</string>
     <string name="repair_run">2. Run the repair</string>
-    <string name="install_done">Windows is installed. The last part of the setup goes on here.</string>
+    <string name="install_done">Windows is ready. It is still installing its drivers; let the black window finish.</string>
 </resources>

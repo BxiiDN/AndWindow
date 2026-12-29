@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
     COPYING,
     /** Started from the disk for the first time: Windows sets up its devices. */
     PREPARING,
-    /** Started from the disk again: a last stretch of "Installing" before Windows turns to its user. */
+    /** Started from the disk again: the rest of "Installing", a long black screen, and the desktop. */
     FINISHING,
 }
 
@@ -30,15 +30,18 @@ object Installation {
         else -> Setup.NONE
     }
 
-    /** Whether Windows has got past "Installing" and wants its user. @param moved as in [percent]. */
-    fun through(stage: Setup, moved: Long) = stage == Setup.FINISHING && moved shr 20 >= WELCOME
+    /**
+     * Whether the desktop is there. The first sign-in installs the drivers from the app's own disc, which hardly anything
+     * has read until then. @param moved as in [percent]. @param answers bytes this stage has read from that disc.
+     */
+    fun through(stage: Setup, moved: Long, answers: Long) = stage == Setup.FINISHING && (answers shr 10 >= DRIVERS || moved shr 20 >= SURELY)
 
     /** @param moved bytes this stage has read from and written to all drives. */
     fun percent(stage: Setup, moved: Long): Int = when (stage) {
         Setup.NONE -> 100
-        Setup.COPYING -> along(COPYING, 0, 51, moved)
-        Setup.PREPARING -> along(PREPARING, 51, 97, moved)
-        Setup.FINISHING -> along(FINISHING, 97, 100, moved)
+        Setup.COPYING -> along(COPYING, 0, 46, moved)
+        Setup.PREPARING -> along(PREPARING, 46, 88, moved)
+        Setup.FINISHING -> along(FINISHING, 88, 100, moved)
     }
 
     /** The next stage begins when Windows restarts, not when an estimate says so: stop one short of [to]. */
@@ -62,7 +65,11 @@ object Installation {
         269 to 5, 1395 to 10, 1425 to 15, 2544 to 20, 3229 to 25, 3522 to 30, 3866 to 35, 4004 to 40, 4087 to 45, 4230 to 50, 4343 to 55,
         4421 to 60, 4489 to 65, 4598 to 70, 4679 to 75, 4699 to 80, 4720 to 85, 4790 to 90, 4872 to 95, 5040 to 100,
     )
-    // "Installing" stays until some 600 MiB; the first setup screen reads as much again at once.
-    private const val WELCOME = 900
-    private val FINISHING = listOf(WELCOME to 100)
+    private val FINISHING = listOf(
+        441 to 10, 1143 to 20, 1287 to 30, 1422 to 40, 1520 to 50, 1694 to 60, 1846 to 70, 1962 to 80, 2402 to 90, 2519 to 100,
+    )
+    /** KiB. Recorded: 41 until the desktop, 557 a moment later. */
+    private const val DRIVERS = 200
+    /** MiB, twice what it took: then Windows has not found the disc, and its user had better look. */
+    private const val SURELY = 5120
 }

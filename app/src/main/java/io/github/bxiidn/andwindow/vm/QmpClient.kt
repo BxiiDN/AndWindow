@@ -70,9 +70,20 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         return reply
     }
 
-    /** Bytes the guest has read from and written to all its drives since QEMU started. */
-    fun moved(): Long = execute("query-blockstats")["return"]!!.jsonArray
-        .mapNotNull { it.jsonObject["stats"]?.jsonObject }.sumOf { it["rd_bytes"]!!.jsonPrimitive.long + it["wr_bytes"]!!.jsonPrimitive.long }
+    /** Bytes the guest has read from and written to all its drives since QEMU started, and those read from the answer disc. */
+    data class Moved(val all: Long, val answers: Long)
+
+    fun moved(): Moved {
+        var all = 0L
+        var answers = 0L
+        for (drive in execute("query-blockstats")["return"]!!.jsonArray) {
+            val stats = drive.jsonObject["stats"]?.jsonObject ?: continue
+            val read = stats["rd_bytes"]!!.jsonPrimitive.long
+            all += read + stats["wr_bytes"]!!.jsonPrimitive.long
+            if (drive.jsonObject["device"]?.jsonPrimitive?.contentOrNull == "answer") answers += read
+        }
+        return Moved(all, answers)
+    }
 
     /** Drops an internal snapshot of a running machine's disk. Long, because losing touch with the machine would be worse. */
     fun forgetSnapshot(drive: String, name: String) = execute("blockdev-snapshot-delete-internal-sync", 900) { put("device", drive); put("name", name) }
