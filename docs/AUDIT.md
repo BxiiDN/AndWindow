@@ -79,6 +79,8 @@ Unless a row says otherwise, it was run on the code of this release. CI repeats 
 | The launcher shows the installation, stays through both restarts, calls the user back with a notification and then opens the machine's screen; a disc that did not start is tried again | Android 15 emulator, x86_64, CI | Passed, with Linux on the virtual disk standing in for Windows |
 | Windows runs on the QEMU of 0.1.0, which is unchanged, with the app's own command line (4 GB, 4 cores, 1560×720) | PC, x86_64 build with Android's linker | Passed: screen, keyboard, mouse, network (Edge loaded a page), one-finger tap, two-finger pinch, the power button, which shut Windows down in 34 to 50 s, and a changed display size |
 | Starting Windows: full start against continuing a saved session | The same PC | 215 to 229 s to the taskbar in five full starts; **0.7 and 1.0 s** to continue, with touch still working. Saving took about 2 s and up to 4.2 GB. A phone will be slower at both. |
+| Windows with 3 GB of memory | PC | Desktop reached; 1.5 GB still free there with one window open |
+| A tap on a black window | PC | Before the change it stopped the program in it, as on the user's tablet. In windows opened after the change the program went on |
 | A damaged saved session is refused, not continued | PC | Passed |
 | The published APK: signature, 16 KB page alignment, label, permissions, ARM64 only | PC | Passed |
 
