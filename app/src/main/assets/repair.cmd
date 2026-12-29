@@ -17,9 +17,9 @@ set O=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE
 for %%v in (SkipMachineOOBE SkipUserOOBE PrivacyConsentStatus) do reg add "%O%" /v %%v /t REG_DWORD /d 1 /f >nul
 reg delete "%O%" /v LaunchUserOOBE /f >nul 2>&1
 reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f >nul
+powercfg /change monitor-timeout-ac 0
 pnputil /add-driver "%~dp0drivers\*.inf" /subdirs /install
 powercfg /hibernate off
-powercfg /change monitor-timeout-ac 0
 powercfg /change standby-timeout-ac 0
 {{LOGON}}
 rem Last of all, so that an interruption leaves the setup as it was.

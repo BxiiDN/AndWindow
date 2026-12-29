@@ -93,9 +93,10 @@
         <Password><Value>{{PASSWORD}}</Value><PlainText>true</PlainText></Password>
       </AutoLogon>
       <FirstLogonCommands>
-        <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c for %d in (D E F G H) do if exist %d:\drivers\netkvm\netkvm.inf pnputil /add-driver %d:\drivers\*.inf /subdirs /install</CommandLine></SynchronousCommand>
-        <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>cmd /c powercfg /hibernate off</CommandLine></SynchronousCommand>
-        <SynchronousCommand wcm:action="add"><Order>3</Order><CommandLine>cmd /c powercfg /change monitor-timeout-ac 0</CommandLine></SynchronousCommand>
+        <!-- First, or the screen goes black while the drivers are installed. -->
+        <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c powercfg /change monitor-timeout-ac 0</CommandLine></SynchronousCommand>
+        <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>cmd /c for %d in (D E F G H) do if exist %d:\drivers\netkvm\netkvm.inf pnputil /add-driver %d:\drivers\*.inf /subdirs /install</CommandLine></SynchronousCommand>
+        <SynchronousCommand wcm:action="add"><Order>3</Order><CommandLine>cmd /c powercfg /hibernate off</CommandLine></SynchronousCommand>
         <SynchronousCommand wcm:action="add"><Order>4</Order><CommandLine>cmd /c powercfg /change standby-timeout-ac 0</CommandLine></SynchronousCommand>
         <SynchronousCommand wcm:action="add"><Order>5</Order><CommandLine>cmd /c powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS PBUTTONACTION 3 &amp;&amp; powercfg /setactive SCHEME_CURRENT</CommandLine></SynchronousCommand>
 {{LOGON}}
