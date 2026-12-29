@@ -1,4 +1,4 @@
-# Audit of version 0.2.1
+# Audit of version 0.2.2
 
 A self-audit, done by the author (Claude, an AI, at the repository owner's request) before the first release and brought up to date for this one. It is not an independent third-party review.
 
@@ -11,7 +11,7 @@ A self-audit, done by the author (Claude, an AI, at the repository owner's reque
 | Can a hostile ISO or guest escape? | It would need a hole in QEMU. QEMU is built without default features to keep that surface small, runs as a separate process, and stays inside Android's app sandbox, with no storage or contacts permission. |
 | Are downloads authentic? | Everything is HTTPS. The catalog lists only `microsoft.com` for Windows, and the embedded browser refuses every other host. The English 25H2 image and Alpine are also checked against a SHA-256; the other 21 languages are checked by size only, because we have not hashed them. |
 | Can file names or paths inject options? | Commas are escaped for QEMU, names from URLs are reduced to safe characters, and user text is XML-escaped in the answer file. Tested. |
-| Which permissions? | Internet, network state, foreground services, wake lock, notifications. No root, storage, location or accounts. |
+| Which permissions? | Internet, network state, foreground services, wake lock, notifications, and asking to be left out of battery saving. No root, storage, location or accounts. |
 | What leaves the phone? | Only the downloads the user starts, and whatever the guest does. There is no analytics or crash reporting. |
 | Are the shipped binaries traceable? | Every source is pinned by SHA-256 and compiled by the scripts in `native/`, which CI runs from scratch. The virtio drivers are the signed upstream files. |
 
@@ -40,6 +40,14 @@ Found while the installation moved into the launcher (0.2.0):
 Reported by the first user on a real device (0.2.1):
 
 - After an installation was cut short, Windows Setup found the remains and stopped at a question about an upgrade, which the launcher hid. Reproduced on a PC by killing the machine while it copied. The app now starts over on an empty disk. It only empties a disk that it made itself, that nothing has ever started from, and that the firmware has just passed over. Disks made by 0.2.0 or earlier do not carry that mark: there the question still appears, and the answer is No.
+
+Found after that report (0.2.2):
+
+- When Android ended the app or its machine during an installation, nothing went on until the user came back and pressed a button. It now carries on by itself, up to three times without getting further.
+- An installation cannot survive an interruption while Windows sets up its devices: it then says that it "cannot proceed". Reproduced on a PC. The app now keeps the disk as it was once everything had been copied, and goes back to it, so the copying is not repeated.
+- The disk's fast but careless write mode, meant for copying only, stayed on until the first shutdown. An app ended in that time could have damaged Windows. The machine is now started anew with safe writes as soon as Windows runs from its disk.
+- The first-run pages ("Just a moment...", "Why did my PC restart?") had nothing left to ask, and on the user's device they came back again and again. New installations skip them. The cause on that device is not known.
+- The display was allowed to turn itself off while the first sign-in installed the drivers, which looked like a machine that hangs. Seen on a PC; a key press brought it back.
 
 ## What was tested
 
