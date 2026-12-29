@@ -28,6 +28,9 @@ object Unattend {
     private const val SCREEN =
         """schtasks /create /f /tn AndWindowScreen /ru SYSTEM /sc onlogon /tr "reg delete HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration /f""""
 
+    /** The second one: Windows would want a new password after 42 days, even for an account without one. */
+    private val ALWAYS = listOf(SCREEN, "net accounts /maxpwage:unlimited")
+
     // A saved session wakes up with an old clock: let Windows look at the time often and accept any jump.
     private val CLOCK = listOf(
         reg("""SYSTEM\CurrentControlSet\Services\W32Time""", "Start", 2),
@@ -43,7 +46,7 @@ object Unattend {
         val tuning = (CLOCK + if (c.tuneWindows) TUNING else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <RunSynchronousCommand wcm:action="add"><Order>${i + 3}</Order><Path>${xml(cmd)}</Path></RunSynchronousCommand>"""
         }
-        val logon = (listOf(SCREEN) + if (c.tuneWindows) LOGON else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
+        val logon = (ALWAYS + if (c.tuneWindows) LOGON else emptyList()).withIndex().joinToString("\n") { (i, cmd) ->
             """        <SynchronousCommand wcm:action="add"><Order>${i + 6}</Order><CommandLine>cmd /c ${xml(cmd)}</CommandLine></SynchronousCommand>"""
         }
         return template
@@ -60,7 +63,7 @@ object Unattend {
         val c = config.sanitized()
         return template
             .replace("{{USER}}", c.userName)
-            .replace("{{LOGON}}", (listOf(SCREEN) + if (c.tuneWindows) LOGON else emptyList()).joinToString("\n"))
+            .replace("{{LOGON}}", (ALWAYS + if (c.tuneWindows) LOGON else emptyList()).joinToString("\n"))
             .replace("\r\n", "\n").replace("\n", "\r\n")
     }
 
