@@ -44,9 +44,9 @@ Reported by the first user on a real device (0.2.1):
 Found after that report (0.2.2):
 
 - When Android ended the app or its machine during an installation, nothing went on until the user came back and pressed a button. It now carries on by itself, up to three times without getting further.
-- An installation cannot survive an interruption while Windows sets up its devices: it then says that it "cannot proceed". Reproduced on a PC. The app now keeps the disk as it was once everything had been copied, and goes back to it, so the copying is not repeated.
+- An installation cannot survive an interruption once Windows runs from its disk. While it sets up devices, it says afterwards that it "cannot proceed". Later, it shows "Just a moment...", restarts by itself and asks "Why did my PC restart?", which is what the user saw. Both reproduced on a PC by killing the machine. The app now keeps the disk as it was once everything had been copied, and again once the devices were ready, and goes back to that, so only the interrupted stage is repeated.
 - The disk's fast but careless write mode, meant for copying only, stayed on until the first shutdown. An app ended in that time could have damaged Windows. The machine is now started anew with safe writes as soon as Windows runs from its disk.
-- The first-run pages ("Just a moment...", "Why did my PC restart?") had nothing left to ask, and on the user's device they came back again and again. New installations skip them. The cause on that device is not known.
+- The first-run pages ("Just a moment...") had nothing left to ask. New installations skip them. For a Windows that is already caught in them, the machine's controls offer a repair.
 - The display was allowed to turn itself off while the first sign-in installed the drivers, which looked like a machine that hangs. Seen on a PC; a key press brought it back.
 
 ## What was tested

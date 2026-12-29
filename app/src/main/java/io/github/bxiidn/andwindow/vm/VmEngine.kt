@@ -173,9 +173,9 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             }
             if (settings.config.value.setup != Setup.NONE) unfinished.writeText("$unaskedRuns")
             if (session == null) when (config.setup) {
-                Setup.PREPARING -> goBack(disk)
-                Setup.NONE -> if (copiedVars.exists()) { copiedVars.delete(); runCatching { qemuImg("snapshot", "-d", COPIED, disk.path) } }
-                else -> {}
+                Setup.PREPARING, Setup.FINISHING -> goBack(disk, config.setup)
+                Setup.NONE -> for (name in KEPT) if (kept(name).delete()) runCatching { qemuImg("snapshot", "-d", name, disk.path) }
+                Setup.COPYING -> {}
             }
             movedBefore = session?.moved ?: 0
             movedAtStage = QmpClient.Moved(0, 0)
@@ -372,8 +372,10 @@ class VmEngine(private val context: Context, private val settings: Settings) {
                     BootWatcher.Source.SHELL -> if (settings.config.value.setup == Setup.COPYING && retries++ < DISC_RETRIES) runCatching { qmp?.execute("system_reset") }
                 }
                 // The first start of a new process is ours, not a restart by Windows.
-                val own = cold && boot == BootWatcher.Source.DISK && BootWatcher.Source.DISK !in starts.take(seen) && settings.config.value.setup == Setup.PREPARING
+                val before = settings.config.value.setup
+                val own = cold && boot == BootWatcher.Source.DISK && BootWatcher.Source.DISK !in starts.take(seen) && before in listOf(Setup.PREPARING, Setup.FINISHING)
                 if (!own) advance(boot)
+                if (before == Setup.PREPARING && settings.config.value.setup == Setup.FINISHING) keepRunning()
                 seen++
             }
             seen = starts.size
@@ -400,7 +402,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         settings.update { it.copy(setup = now) }
         unaskedRuns = 0 // it got further, so carrying on is worth it
         if (now == Setup.NONE) unfinished.delete() else unfinished.writeText("0")
-        if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true; forget() }
+        if (now == Setup.NONE) { installFlow.value = null; readyFlow.value = true; KEPT.forEach(::forget) }
     }
 
     /** Turns what the disk does into progress for the launcher. */
@@ -521,29 +523,44 @@ class VmEngine(private val context: Context, private val settings: Settings) {
     }
 
     /**
-     * Windows Setup gives up for good when the machine ends while it sets up devices. So the disk, and the firmware's
-     * settings with it, are kept as they were when everything had been copied, which is hours of work on a phone.
+     * Windows Setup does not survive an interruption: while it sets up devices it gives up for good, and later it goes
+     * round in circles ("Why did my PC restart?"). So the disk, and the firmware's settings with it, are kept as they
+     * were when everything had been copied, and again when the devices were ready.
      */
-    private val copiedVars = File(home, "vars.copied")
+    private fun kept(name: String) = File(home, "vars.$name")
 
     private fun keep(disk: File) {
+        runCatching { qemuImg("snapshot", "-d", COPIED, disk.path) } // left by an app that was killed right here
         qemuImg("snapshot", "-c", COPIED, disk.path)
-        val fresh = File(home, "vars.new")
-        vars.copyTo(fresh, overwrite = true)
-        if (!fresh.renameTo(copiedVars)) throw IOException("rename ${fresh.name}")
+        keepVars(COPIED)
     }
 
-    private fun goBack(disk: File) {
-        if (!copiedVars.exists()) return // a disk of version 0.2.1 or older
-        log.appendText("Windows starts from the disk as it was when copied\n")
-        qemuImg("snapshot", "-a", COPIED, disk.path)
-        copiedVars.copyTo(vars, overwrite = true)
+    /** Windows has just restarted: everything is written, and the new start has hardly begun. */
+    private fun keepRunning() {
+        val client = qmp ?: return
+        runCatching { client.forgetSnapshot("disk", PREPARED) }
+        runCatching { client.keepSnapshot("disk", PREPARED); keepVars(PREPARED) }
+            .onSuccess { forget(COPIED) }.onFailure { Log.w(TAG, "snapshot", it) } // the older one still helps
+    }
+
+    private fun keepVars(name: String) {
+        val fresh = File(home, "vars.new")
+        vars.copyTo(fresh, overwrite = true)
+        if (!fresh.renameTo(kept(name))) throw IOException("rename ${fresh.name}")
+    }
+
+    private fun goBack(disk: File, setup: Setup) {
+        val name = listOf(PREPARED, COPIED).firstOrNull { kept(it).exists() && (it == COPIED || setup == Setup.FINISHING) } ?: return // begun by 0.2.1 or older
+        log.appendText("Windows starts from the disk as it was when $name\n")
+        qemuImg("snapshot", "-a", name, disk.path)
+        kept(name).copyTo(vars, overwrite = true)
+        settings.update { it.copy(setup = if (name == COPIED) Setup.PREPARING else Setup.FINISHING) }
     }
 
     /** Gives back the room the kept state takes up; if it fails, the next start tries again. */
-    private fun forget() {
-        if (!copiedVars.exists()) return
-        runCatching { qmp!!.forgetSnapshot("disk", COPIED) }.onSuccess { copiedVars.delete() }.onFailure { Log.w(TAG, "snapshot", it) }
+    private fun forget(name: String) {
+        if (!kept(name).exists()) return
+        runCatching { qmp!!.forgetSnapshot("disk", name) }.onSuccess { kept(name).delete() }.onFailure { Log.w(TAG, "snapshot", it) }
     }
 
     private fun prepareDisk(config: VmConfig): File {
@@ -556,7 +573,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
             val fresh = File(disk.path + ".new").apply { delete() }
             qemuImg("create", "-q", "-f", "qcow2", "-o", "lazy_refcounts=on", fresh.path, "${config.diskGb}G")
             if (!fresh.renameTo(disk)) throw IOException("rename ${fresh.name}")
-            copiedVars.delete()
+            KEPT.forEach { kept(it).delete() }
             unproven(disk).writeText("Nothing has started from this disk yet.\n")
             resetFirmwareSettings()
             settings.update { it.copy(installed = false, setup = Setup.NONE) }
@@ -582,7 +599,7 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         discardSession()
         diskFile(settings.config.value).let { it.delete(); unproven(it).delete() }
         vars.delete()
-        copiedVars.delete()
+        KEPT.forEach { kept(it).delete() }
         settings.update { it.copy(installed = false, setup = Setup.NONE) }
     }
 
@@ -645,6 +662,8 @@ class VmEngine(private val context: Context, private val settings: Settings) {
         private const val TAG = "AndWindow"
         private const val ANSWER = "answer.iso"
         private const val COPIED = "copied"
+        private const val PREPARED = "prepared"
+        private val KEPT = listOf(COPIED, PREPARED)
         private const val SAVE_MARGIN = 512L shl 20
         private const val FLASH_SIZE = 64L shl 20
         private const val MIN_FREE = 2L shl 30

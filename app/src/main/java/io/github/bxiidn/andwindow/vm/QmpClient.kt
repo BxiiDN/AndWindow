@@ -85,6 +85,9 @@ class QmpClient(input: InputStream, private val output: OutputStream, private va
         return Moved(all, answers)
     }
 
+    /** Keeps the disk of a running machine as it is now, inside its own file. */
+    fun keepSnapshot(drive: String, name: String) = execute("blockdev-snapshot-internal-sync", 900) { put("device", drive); put("name", name) }
+
     /** Drops an internal snapshot of a running machine's disk. Long, because losing touch with the machine would be worse. */
     fun forgetSnapshot(drive: String, name: String) = execute("blockdev-snapshot-delete-internal-sync", 900) { put("device", drive); put("name", name) }
 

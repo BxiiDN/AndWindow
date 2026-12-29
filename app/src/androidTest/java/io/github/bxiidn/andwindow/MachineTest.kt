@@ -210,10 +210,16 @@ class MachineTest {
             app.engine.reset()
             waitFor("second start from the disk", 240) { app.settings.config.value.setup == Setup.FINISHING }
             assertTrue("not called too early", !told(R.string.notification_ready))
-            assertTrue("the copy is still set aside", File(app.engine.home, "vars.copied").exists())
+            waitFor("the later state takes the place of the copy", 60) { File(app.engine.home, "vars.prepared").exists() && !File(app.engine.home, "vars.copied").exists() }
+            // Killed again, at the point where Windows would go round in circles from then on.
+            val second = machine()
+            android.os.Process.sendSignal(second, 9)
+            waitFor("one more machine", 90) { machine().let { it > 0 && it != second } }
+            assertTrue(app.engine.log.readText().contains("as it was when prepared"))
+            waitFor("its start from the disk", 240) { BootWatcher.parse(File(app.engine.home, "serial.log").readText()).isNotEmpty() }
             // Windows' desktop shows by what it reads from the app's disc. Linux reads that disc when it starts: 1.7 MiB, measured.
             waitFor("through", 420) { app.settings.config.value.setup == Setup.NONE }
-            waitFor("the copy is given up", 60) { !File(app.engine.home, "vars.copied").exists() }
+            waitFor("the kept state is given up", 60) { !File(app.engine.home, "vars.prepared").exists() }
             waitFor("a notification calls the user back", 30) { told(R.string.notification_ready) }
             open()
             waitFor("the machine's screen opens", 30) { onScreen(R.string.vm_controls) }
